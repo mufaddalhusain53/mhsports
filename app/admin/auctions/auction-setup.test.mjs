@@ -32,7 +32,7 @@ function renderSetup(status, tab = "players", options = {}) {
     useSyncExternalStore: (_subscribe, _snapshot, serverSnapshot) => serverSnapshot(),
   };
   const exports = {};
-  new Function("require", "exports", code)((name) => {
+  new Function("require", "exports", "fetch", code)((name) => {
     if (name === "react") return react;
     if (name === "@/lib/auction/projector-fields") return require("../../../lib/auction/projector-fields.ts");
     if (name === "@/lib/auction/color-theme") return require("../../../lib/auction/color-theme.ts");
@@ -43,11 +43,12 @@ function renderSetup(status, tab = "players", options = {}) {
     if (name === "@/app/auction/ViewerSelect") return { __esModule: true, default: ({ label, value, options }) => React.createElement("select", { "aria-label": label, value, onChange: () => {} }, options.map((option) => React.createElement("option", { key: option.value, value: option.value }, option.label))) };
     if (name.startsWith("@/app/")) return { __esModule: true, default: () => null };
     return require(name);
-  }, exports);
+  }, exports, options.fetch ?? globalThis.fetch);
   const render = () => {
     stateIndex = 0;
     return exports.default({ slug: "test", view: options.view ?? "setup" });
   };
+  if (options.harness) return { render };
   if (options.queueCategory) {
     const find = (element, predicate) => {
       if (!React.isValidElement(element)) return undefined;
@@ -74,6 +75,35 @@ function renderSetup(status, tab = "players", options = {}) {
   }
   return renderToStaticMarkup(render());
 }
+
+test("corrected bids update immediately without an additional reload after confirmation", async () => {
+  let resolveBid;
+  const requests = [];
+  const fetch = (url, options) => {
+    requests.push({ url, options });
+    return new Promise((resolve) => { resolveBid = resolve; });
+  };
+  const player = { id: "p1", full_name: "Player", player_number: 1, category: "A", status: "available" };
+  const team = { id: "t1", name: "Team One", points_remaining: 5000, rtm_count: 0 };
+  const harness = renderSetup("live", "overview", { view: "run", player, teams: [team], tournament: { current_bid: 1000, current_bid_team_id: "t1" }, harness: true, fetch });
+  const find = (element, predicate) => {
+    if (!React.isValidElement(element)) return undefined;
+    if (predicate(element)) return element;
+    return React.Children.toArray(element.props.children).map((child) => find(child, predicate)).find(Boolean);
+  };
+  find(harness.render(), (element) => element.props.id === "bid-amount").props.onChange({ target: { value: "900" } });
+  find(harness.render(), (element) => element.type === "button" && element.props.title?.startsWith("Maximum bid")).props.onClick();
+  const pending = renderToStaticMarkup(harness.render());
+  assert.match(pending, /Highest bid · Team One.*900/);
+  assert.match(pending, /Choose a team to place the bid · Updating/);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(requests.length, 1);
+  assert.deepEqual(JSON.parse(requests[0].options.body), { action: "correct_bid", teamId: "t1", amount: 900 });
+  resolveBid({ ok: true, json: async () => ({ success: true }) });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(requests.length, 1);
+  assert.doesNotMatch(renderToStaticMarkup(harness.render()), /Choose a team to place the bid · Updating/);
+});
 
 for (const status of ["setup", "live"]) {
   test(`players tab shows the template and ${status === "setup" ? "enables" : "locks"} upload in ${status}`, () => {

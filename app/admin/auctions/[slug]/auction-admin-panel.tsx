@@ -840,10 +840,6 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Bid update failed.");
-      if (body.action === "correct_bid") {
-        setBidDraft(null);
-        await load();
-      }
     });
     bidQueue.current = request.catch((reason: unknown) => {
       failedBidQueue.current = true;

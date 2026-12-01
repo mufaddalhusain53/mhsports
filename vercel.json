@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/api/admin/auctions/*/route.ts": {
+      "regions": ["hnd1"]
+    },
+    "app/api/auctions/**/route.ts": {
+      "regions": ["hnd1"]
+    }
+  }
+}

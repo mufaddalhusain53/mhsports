@@ -19,6 +19,8 @@ Together, they create the auction tables, category-specific opening prices and p
 
 The app uses the existing Supabase URL and server-side `SUPABASE_SECRET_KEY` configuration. Keep the secret key server-only; public clients can read only the auction tables and public images.
 
+On Vercel, the tournament admin and public auction API functions are configured in `vercel.json` to run in Tokyo (`hnd1`), close to the linked Supabase database in `ap-northeast-1`. If the database moves, update those function regions and redeploy. Verify the deployed `x-vercel-id` and bid latency after deployment.
+
 ## Admin workflow
 
 1. Sign in at `/admin` and open **Live Auctions → Auction Hosting**.
