@@ -17,7 +17,7 @@ export async function GET() {
   }
   const { data, error } = await supabaseAdmin
     .from("auction_tournaments")
-    .select("id,slug,name,status,created_at")
+    .select("id,slug,name,status,created_at,tournament_logo_url")
     .order("created_at", { ascending: false });
   if (error) {
     return NextResponse.json(

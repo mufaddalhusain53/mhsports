@@ -13,6 +13,10 @@ const themeSource = readFileSync(new URL("../../../../../lib/auction/projector-t
 const themeCompiled = ts.transpileModule(themeSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const themeExports = {};
 new Function("exports", themeCompiled)(themeExports);
+const colorThemeSource = readFileSync(new URL("../../../../../lib/auction/color-theme.ts", import.meta.url), "utf8");
+const colorThemeCompiled = ts.transpileModule(colorThemeSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const colorThemeExports = {};
+new Function("exports", colorThemeCompiled)(colorThemeExports);
 const squadViewSource = readFileSync(new URL("../../../../../lib/auction/viewer-squad-view.ts", import.meta.url), "utf8");
 const squadViewCompiled = ts.transpileModule(squadViewSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const squadViewExports = {};
@@ -25,6 +29,7 @@ function createHandler({ authenticated = true, updateError = null, updated = tru
     "@/lib/admin/auth": { isAdminAuthenticated: async () => authenticated },
     "@/lib/auction/projector-fields": fieldsExports,
     "@/lib/auction/projector-theme": themeExports,
+    "@/lib/auction/color-theme": colorThemeExports,
     "@/lib/auction/viewer-squad-view": squadViewExports,
     "@/lib/supabase/admin": {
       supabaseAdmin: {
@@ -163,6 +168,35 @@ test("projector theme reports authentication and database errors", async () => {
   const makeRequest = () => new Request("http://localhost/api/admin/auctions/test", {
     method: "PATCH",
     body: JSON.stringify({ action: "projector_theme", theme: "spotlight" }),
+  });
+  assert.equal((await createHandler({ authenticated: false }).PATCH(makeRequest(), context)).status, 401);
+  const response = await createHandler({ updateError: { message: "database unavailable" } }).PATCH(makeRequest(), context);
+  assert.equal(response.status, 500);
+  assert.match((await response.json()).error, /database unavailable/);
+  assert.equal((await createHandler({ updated: false }).PATCH(makeRequest(), context)).status, 404);
+});
+
+test("auction color theme saves curated palettes and rejects unsupported values", async () => {
+  const handler = createHandler();
+  const makeRequest = (theme) => new Request("http://localhost/api/admin/auctions/test", {
+    method: "PATCH",
+    body: JSON.stringify({ action: "color_theme", theme }),
+  });
+  for (const theme of ["blue", "emerald", "crimson", "violet", "orange", "teal", "magenta", "gold", "light-sky", "light-mint", "light-lavender", "light-peach"]) {
+    assert.equal((await handler.PATCH(makeRequest(theme), context)).status, 200);
+    assert.equal(handler.updates.at(-1).values.color_theme, theme);
+    assert.equal(handler.updates.at(-1).id, "tournament-1");
+  }
+  for (const theme of ["other", "", null]) {
+    assert.equal((await handler.PATCH(makeRequest(theme), context)).status, 400);
+  }
+  assert.equal(handler.updates.length, 12);
+});
+
+test("auction color theme reports authentication and database errors", async () => {
+  const makeRequest = () => new Request("http://localhost/api/admin/auctions/test", {
+    method: "PATCH",
+    body: JSON.stringify({ action: "color_theme", theme: "emerald" }),
   });
   assert.equal((await createHandler({ authenticated: false }).PATCH(makeRequest(), context)).status, 401);
   const response = await createHandler({ updateError: { message: "database unavailable" } }).PATCH(makeRequest(), context);

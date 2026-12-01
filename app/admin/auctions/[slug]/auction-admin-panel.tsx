@@ -9,6 +9,7 @@ import TeamMark from "@/app/auction/TeamMark";
 import { sortSponsors } from "@/lib/auction/sponsors";
 import { getAuctionBasePrice, upsertAuctionCategory } from "@/lib/auction/pricing";
 import { AUCTION_DOMAIN, getAuctionOrigin } from "@/lib/auction/domains";
+import { AUCTION_COLOR_THEME_OPTIONS, type AuctionColorTheme } from "@/lib/auction/color-theme";
 import { PROJECTOR_PLAYER_FIELDS, type ProjectorPlayerField } from "@/lib/auction/projector-fields";
 import type { ProjectorTheme } from "@/lib/auction/projector-theme";
 import type { ViewerSquadView } from "@/lib/auction/viewer-squad-view";
@@ -27,7 +28,7 @@ type Tournament = {
   id: string; slug: string; name: string; status: string; auction_mode: "trial" | "live"; scheduled_date: string | null; rtm_enabled: boolean; points_per_team: number; base_price: number;
   bid_increment: number; bid_increment_rules: IncrementRule[]; min_squad_size: number; max_squad_size: number; current_player_id: string | null;
   current_bid: number | null; current_bid_team_id: string | null; background_url: string | null;
-  tournament_logo_url: string | null; organizer_logo_urls: string[]; projector_player_fields: ProjectorPlayerField[]; show_player_category: boolean; projector_theme: ProjectorTheme; viewer_squad_view: ViewerSquadView;
+  tournament_logo_url: string | null; organizer_logo_urls: string[]; projector_player_fields: ProjectorPlayerField[]; show_player_category: boolean; projector_theme: ProjectorTheme; color_theme: AuctionColorTheme; viewer_squad_view: ViewerSquadView;
 };
 type AuctionData = { tournament: Tournament; teams: Team[]; players: Player[]; sponsors: Sponsor[]; categories: AuctionCategory[] };
 type PlayerFormData = Omit<Player, "category_id" | "status" | "sold_team_id" | "sold_price" | "rtm_team_id">;
@@ -36,8 +37,8 @@ type SponsorFormData = Sponsor;
 type CategoryFormData = { id: string; name: string; basePrice: string; minPlayers: string; maxPlayers: string };
 type SetupTab = "overview" | "rules" | "teams" | "players" | "branding" | "sponsors";
 
-const inputClass = "mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal outline-none focus:border-orange-500";
-const buttonClass = "rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50";
+const inputClass = "mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20";
+const buttonClass = "rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:cursor-not-allowed disabled:opacity-50";
 const subscribeToOrigin = () => () => {};
 const getPublicOrigin = () => getAuctionOrigin(window.location.hostname, window.location.origin);
 const getServerPublicOrigin = () => `https://${AUCTION_DOMAIN}`;
@@ -104,6 +105,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   const [projectorFields, setProjectorFields] = useState<ProjectorPlayerField[]>(() => PROJECTOR_PLAYER_FIELDS.map((field) => field.id));
   const [showPlayerCategory, setShowPlayerCategory] = useState(true);
   const [projectorTheme, setProjectorTheme] = useState<ProjectorTheme>("classic");
+  const [colorTheme, setColorTheme] = useState<AuctionColorTheme>("blue");
   const [viewerSquadView, setViewerSquadView] = useState<ViewerSquadView>("cards");
   const [setupTab, setSetupTab] = useState<SetupTab>("overview");
   const [sponsorName, setSponsorName] = useState("");
@@ -152,6 +154,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
     setProjectorFields(result.tournament.projector_player_fields);
     setShowPlayerCategory(result.tournament.show_player_category);
     setProjectorTheme(result.tournament.projector_theme);
+    setColorTheme(result.tournament.color_theme ?? "blue");
     setViewerSquadView(result.tournament.viewer_squad_view);
     setIncrementRules(incrementRulesFor(result.tournament));
   }, [slug]);
@@ -173,6 +176,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
           setProjectorFields(result.tournament.projector_player_fields);
           setShowPlayerCategory(result.tournament.show_player_category);
           setProjectorTheme(result.tournament.projector_theme);
+          setColorTheme(result.tournament.color_theme ?? "blue");
           setViewerSquadView(result.tournament.viewer_squad_view);
           setIncrementRules(incrementRulesFor(result.tournament));
         }
@@ -891,19 +895,29 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-7 sm:px-8">
+    <main className="min-h-screen bg-[#f4f6fa] px-4 py-7 sm:px-8 sm:py-8">
       <div className="mx-auto max-w-7xl">
-        <Link href="/admin/auctions" className="text-sm font-bold text-orange-700 hover:text-orange-800">← Auction list</Link>
-        <header className="mt-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-600">Auction control room</p>
-            <h1 className="mt-1 text-3xl font-black text-slate-950">{data.tournament.name}</h1>
+        <header className="relative isolate overflow-hidden rounded-3xl bg-[#091629] px-5 py-6 text-white shadow-xl shadow-slate-900/10 sm:px-8 sm:py-8">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-32 h-72 w-72 rounded-full bg-orange-500/15 blur-3xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 left-1/3 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
+          <div className="relative">
+            <Link href="/admin/auctions" className="text-sm font-bold text-slate-300 transition hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-300">← Auction list</Link>
+            <div className="mt-7 flex flex-wrap items-end justify-between gap-4">
+              <div className="flex min-w-0 items-center gap-4">
+                {data.tournament.tournament_logo_url && <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-2"><AuctionImage src={data.tournament.tournament_logo_url} alt="" width={80} height={80} className="h-full w-full object-contain" /></span>}
+                <div className="min-w-0">
+                  <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-300">Auction control room</p>
+                  <h1 className="mt-2 break-words text-3xl font-black tracking-tight sm:text-4xl">{data.tournament.name}</h1>
+                  <p className="mt-2 text-sm text-slate-300">{view === "setup" ? "Manage your tournament, teams, and auction settings." : "Host your auction and manage live bidding."}</p>
+                </div>
+              </div>
+              <span className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-black uppercase tracking-wide ${data.tournament.status === "live" ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300" : "border-white/15 bg-white/10 text-slate-200"}`}><span aria-hidden="true" className="h-2 w-2 rounded-full bg-current" />{data.tournament.status}</span>
+            </div>
           </div>
-          <span className="w-fit rounded-full bg-white px-3 py-1.5 text-xs font-black uppercase text-slate-700 shadow-sm">{data.tournament.status}</span>
         </header>
-        <nav className="mt-5 flex flex-wrap gap-2">
-          <Link href={`/admin/auctions/${slug}`} className={`rounded-lg border px-4 py-2 text-sm font-bold ${view === "setup" ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-300 bg-white text-slate-700"}`}>Auction Setup</Link>
-          <Link href={`/admin/auctions/${slug}/run`} className={`rounded-lg border px-4 py-2 text-sm font-bold ${view === "run" ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-300 bg-white text-slate-700"}`}>Auction Console</Link>
+        <nav aria-label="Auction pages and sharing" className="mt-5 flex flex-wrap gap-2">
+          <Link href={`/admin/auctions/${slug}`} aria-current={view === "setup" ? "page" : undefined} className={`rounded-lg border px-4 py-2 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${view === "setup" ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>Auction Setup</Link>
+          <Link href={`/admin/auctions/${slug}/run`} aria-current={view === "run" ? "page" : undefined} className={`rounded-lg border px-4 py-2 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${view === "run" ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>Auction Console</Link>
           <div className="inline-flex">
             <Link href={publicUrl} target="_blank" className="rounded-l-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700">Viewer ↗</Link>
             <button type="button" onClick={() => copyShareUrl("Viewer")} aria-label="Copy viewer URL" title="Copy viewer URL" className="rounded-r-lg border border-l-0 border-slate-300 bg-white px-3 py-2 text-slate-700 hover:bg-slate-50"><ClipboardIcon /></button>
@@ -920,7 +934,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
         {(error || message) && <p role={error ? "alert" : "status"} className={`mt-5 rounded-lg px-4 py-3 text-sm font-semibold ${error ? "bg-red-50 text-red-800" : "bg-green-50 text-green-800"}`}>{error || message}</p>}
 
         {view === "setup" && <>
-        <nav aria-label="Tournament setup sections" className="mt-6 flex flex-wrap gap-2">
+        <nav aria-label="Tournament setup sections" className="mt-6 flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
           {([
             ["overview", "Overview"],
             ["rules", "Categories & Rules"],
@@ -928,13 +942,13 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
             ["players", "Players"],
             ["branding", "Branding"],
             ["sponsors", "Sponsors"],
-          ] as const).map(([tab, label]) => <button key={tab} type="button" onClick={() => setSetupTab(tab)} aria-current={setupTab === tab ? "page" : undefined} className={`rounded-lg border px-4 py-2 text-sm font-bold ${setupTab === tab ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>{label}</button>)}
+          ] as const).map(([tab, label]) => <button key={tab} type="button" onClick={() => setSetupTab(tab)} aria-current={setupTab === tab ? "page" : undefined} className={`rounded-xl px-4 py-2.5 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${setupTab === tab ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>{label}</button>)}
         </nav>
 
         {setupTab === "overview" && <>
         <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[["Teams", data.teams.length], ["Players", data.players.length], ["Sold", soldPlayers], ["Unsold", unsoldPlayers]].map(([label, value]) => (
-            <div key={label} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-bold uppercase text-slate-500">{label}</p><p className="mt-1 text-2xl font-black text-slate-950">{value}</p></div>
+          {[["Teams", data.teams.length, "bg-orange-400"], ["Players", data.players.length, "bg-blue-400"], ["Sold", soldPlayers, "bg-emerald-400"], ["Unsold", unsoldPlayers, "bg-rose-400"]].map(([label, value, accent]) => (
+            <div key={label} className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${accent}`} /><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-2 text-3xl font-black tracking-tight text-slate-950">{value}</p></div>
           ))}
         </section>
         <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -992,6 +1006,19 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
             </label>
             <button type="button" className={buttonClass} disabled={busy} onClick={() => void action({ action: "projector_theme", theme: projectorTheme })}>Save projector theme</button>
           </div>
+        </section>
+        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-black text-slate-900">Auction color palette</h2>
+          <p className="mt-1 text-sm text-slate-600">Choose the colors used across this tournament’s public viewer and projector. Bid and player-status colors stay distinct.</p>
+          <fieldset className="mt-4 flex flex-wrap gap-2" disabled={busy}>
+            <legend className="sr-only">Auction color palette</legend>
+            {AUCTION_COLOR_THEME_OPTIONS.map((theme) => <label key={theme.value} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold transition ${colorTheme === theme.value ? "border-slate-900 bg-slate-50 text-slate-950 ring-2 ring-slate-900/10" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+              <input type="radio" name="auction-color-theme" value={theme.value} checked={colorTheme === theme.value} onChange={() => setColorTheme(theme.value)} className="peer sr-only" />
+              <span aria-hidden="true" className="h-4 w-4 rounded-full ring-1 ring-black/10 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-slate-900" style={{ backgroundColor: theme.swatch }} />
+              {theme.label}
+            </label>)}
+          </fieldset>
+          <button type="button" className={`${buttonClass} mt-4`} disabled={busy} onClick={() => void action({ action: "color_theme", theme: colorTheme })}>Save color palette</button>
         </section>
         <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-lg font-black text-slate-900">Player Detail Fields</h2>

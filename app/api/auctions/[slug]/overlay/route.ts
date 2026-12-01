@@ -7,7 +7,7 @@ export async function GET(_request: Request, { params }: Context) {
   const { slug } = await params;
   const { data: tournament, error: tournamentError } = await supabaseAdmin
     .from("auction_tournaments")
-    .select("id,slug,name,status,base_price,current_player_id,current_bid,current_bid_team_id,tournament_logo_url")
+    .select("id,slug,name,status,base_price,current_player_id,current_bid,current_bid_team_id,tournament_logo_url,color_theme")
     .eq("slug", slug)
     .maybeSingle();
   if (tournamentError) {

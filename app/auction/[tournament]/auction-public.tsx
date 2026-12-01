@@ -18,6 +18,7 @@ import { getAuctionBasePrice, upsertAuctionCategory, type AuctionPriceCategory }
 import { displayPlayerCategory } from "@/lib/auction/player-category";
 import { isProjectorPlayerFields, type ProjectorPlayerField } from "@/lib/auction/projector-fields";
 import { isViewerSquadView, type ViewerSquadView } from "@/lib/auction/viewer-squad-view";
+import type { AuctionColorTheme } from "@/lib/auction/color-theme";
 import { supabase } from "@/lib/supabase/client";
 
 type Team = { id: string; name: string; slug: string; logo_url: string | null; points_remaining: number; rtm_count: number };
@@ -31,7 +32,7 @@ type Tournament = {
   id: string; slug: string; name: string; status: string; scheduled_date: string | null; rtm_enabled: boolean; points_per_team: number; base_price: number;
   bid_increment: number; min_squad_size: number; max_squad_size: number; current_player_id: string | null;
   current_bid: number | null; current_bid_team_id: string | null; background_url: string | null; tournament_logo_url: string | null;
-  organizer_logo_urls: string[]; projector_player_fields: ProjectorPlayerField[]; show_player_category: boolean; viewer_squad_view: ViewerSquadView; updated_at: string;
+  organizer_logo_urls: string[]; projector_player_fields: ProjectorPlayerField[]; show_player_category: boolean; viewer_squad_view: ViewerSquadView; color_theme: AuctionColorTheme; updated_at: string;
 };
 type AuctionData = { tournament: Tournament; teams: Team[]; players: Player[]; categories: AuctionPriceCategory[]; sponsors: Sponsor[] };
 type View = "home" | "summary" | "players" | "team";
@@ -63,10 +64,10 @@ function getMaxBid(pointsRemaining: number, soldCount: number, minSquadSize: num
 }
 
 function EmptySquad({ team }: { team: Team }) {
-  return <div className="flex min-h-52 flex-col items-center justify-center gap-3 rounded-xl border border-white/20 bg-gradient-to-br from-blue-950/85 to-slate-950/75 px-5 py-8 text-center text-white shadow-lg backdrop-blur-sm">
+  return <div className="auction-theme-panel-gradient flex min-h-52 flex-col items-center justify-center gap-3 rounded-xl border border-white/20 px-5 py-8 text-center text-white shadow-lg backdrop-blur-sm">
     <TeamMark name={team.name} logoUrl={team.logo_url} />
     <div>
-      <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-200">Squad update</p>
+      <p className="auction-theme-accent-text text-[10px] font-black uppercase tracking-[0.18em]">Squad update</p>
       <h3 className="mt-1 text-lg font-black sm:text-xl">No players picked yet</h3>
     </div>
   </div>;
@@ -81,7 +82,7 @@ function sortSquadByPoints(players: Player[]) {
 }
 
 function SquadField({ players, playerFields, rtmEnabled, showCategory }: { players: Player[]; playerFields: ProjectorPlayerField[]; rtmEnabled: boolean; showCategory: boolean }) {
-  return <section aria-label="Squad field" className="relative overflow-hidden rounded-3xl border border-emerald-200/40 bg-emerald-900 p-4 shadow-xl sm:p-6" style={{ backgroundImage: "repeating-linear-gradient(90deg, #166534 0, #166534 10%, #1c743d 10%, #1c743d 20%)" }}>
+  return <section aria-label="Squad field" className="auction-dark-surface relative overflow-hidden rounded-3xl border border-emerald-200/40 bg-emerald-900 p-4 shadow-xl sm:p-6" style={{ backgroundImage: "repeating-linear-gradient(90deg, #166534 0, #166534 10%, #1c743d 10%, #1c743d 20%)" }}>
     <div aria-hidden="true" className="pointer-events-none absolute inset-3 rounded-[50%] border-2 border-white/50 sm:inset-5" />
     <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 h-36 w-14 -translate-x-1/2 -translate-y-1/2 rounded-sm border border-amber-100/60 bg-amber-200/55">
       <div className="absolute inset-x-0 top-4 border-t-2 border-white/70" />
@@ -97,7 +98,7 @@ function SquadField({ players, playerFields, rtmEnabled, showCategory }: { playe
           {player.photo_url ? <AuctionImage src={player.photo_url} alt="" width={64} height={64} className="h-14 w-14 rounded-full border-2 border-white/80 bg-white object-cover shadow-md" /> : <span aria-hidden="true" className="grid h-14 w-14 place-items-center rounded-full border-2 border-white/80 bg-emerald-950 text-2xl shadow-md">🏏</span>}
           <div className="mt-1 w-full rounded-lg bg-slate-950/85 px-2 py-1.5 shadow-md">
             <p className="break-words text-xs font-black text-white [overflow-wrap:anywhere]">#{player.player_number} {player.full_name}</p>
-            {showCategory && displayPlayerCategory(player.category) && <p className="text-[10px] font-bold text-cyan-200">Category: {displayPlayerCategory(player.category)}</p>}
+            {showCategory && displayPlayerCategory(player.category) && <p className="auction-theme-accent-text text-[10px] font-bold">Category: {displayPlayerCategory(player.category)}</p>}
             {playerFields.includes("skill") && player.role && <p className="text-[10px] font-semibold text-emerald-100">{player.role}</p>}
             <p className="text-[10px] font-bold text-yellow-300">{formatPoints(player.sold_price)}{rtmEnabled && player.rtm_team_id ? " · RTM" : ""}</p>
           </div>
@@ -178,7 +179,7 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
     return screen === "overview" && selectedTeam ? sortSquadByPoints(matches) : matches;
   }, [players, filterCategory, filterStatus, search, screen, selectedTeam]);
   const backgroundStyle = tournament.background_url
-    ? { backgroundImage: `linear-gradient(rgba(7, 45, 80, 0.16), rgba(8, 60, 100, 0.24)), url("${tournament.background_url.replace(/["\\]/g, "")}")` }
+    ? { backgroundImage: `linear-gradient(var(--auction-background-overlay), var(--auction-background-overlay)), url("${tournament.background_url.replace(/["\\]/g, "")}")` }
     : undefined;
   const statusBadge = <p className="inline-flex max-w-full items-center justify-center gap-1.5 self-center rounded-full border border-white/15 bg-slate-950/35 px-3 py-1 text-center text-[10px] font-black uppercase leading-tight tracking-[0.14em] text-white/90 sm:text-xs">
     {tournament.status === "live" && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />}
@@ -200,20 +201,20 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
   }
 
   return (
-    <main style={backgroundStyle} className="relative flex h-dvh min-h-[560px] w-screen flex-col overflow-hidden bg-[#dbeafe] bg-cover bg-center text-white">
+    <main data-auction-color-theme={tournament.color_theme ?? "blue"} style={backgroundStyle} className="auction-theme-background relative flex h-dvh min-h-[560px] w-screen flex-col overflow-hidden bg-cover bg-center text-white">
       {screen !== "sponsors" && currentPlayer?.status === "sold" && <SoldFireworks />}
-      {refreshMessage && <p role="status" className="absolute bottom-20 left-1/2 z-30 w-max max-w-[90%] -translate-x-1/2 rounded-lg bg-slate-950 px-3 py-2 text-center text-xs font-bold text-white shadow-lg">{refreshMessage}</p>}
+      {refreshMessage && <p role="status" className="auction-dark-surface absolute bottom-20 left-1/2 z-30 w-max max-w-[90%] -translate-x-1/2 rounded-lg bg-slate-950 px-3 py-2 text-center text-xs font-bold text-white shadow-lg">{refreshMessage}</p>}
       <div className={`mx-auto flex min-h-0 w-full max-w-[1920px] flex-1 flex-col p-2 ${screen === "sponsors" ? "gap-2 sm:p-3" : "gap-2 sm:gap-3 sm:p-3 lg:flex-row"}`}>
         {screen !== "sponsors" && <aside className="grid h-fit max-h-[35dvh] shrink-0 grid-cols-1 gap-2 overflow-y-auto sm:max-h-none sm:overflow-visible lg:h-full lg:max-h-full lg:w-[45%] lg:min-w-[320px] lg:grid-rows-[min-content_min-content] lg:gap-3 lg:overflow-y-auto lg:self-stretch xl:w-[36%] [@media(min-width:1024px)_and_(max-height:760px)]:gap-2 [@media(min-width:1024px)_and_(max-height:600px)]:gap-1">
-          <section className="flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-xl bg-blue-900/55 px-3 py-2 shadow-lg backdrop-blur-sm sm:px-5">
+          <section className="auction-theme-panel flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-xl px-3 py-2 shadow-lg backdrop-blur-sm sm:px-5">
             {tournament.tournament_logo_url && <AuctionImage src={tournament.tournament_logo_url} alt={`${tournament.name} logo`} width={112} height={112} className="h-12 w-12 shrink-0 object-contain sm:h-28 sm:w-28 [@media(min-width:1024px)_and_(max-height:760px)]:h-[14dvh] [@media(min-width:1024px)_and_(max-height:760px)]:w-[14dvh]" />}
             <h1 className="min-w-0 flex-1 text-center text-[clamp(0.75rem,2.7vw,1rem)] font-black uppercase leading-tight tracking-wide text-white [overflow-wrap:anywhere] sm:text-base lg:text-xl">{tournament.name}</h1>
             {organizerLogo && <AuctionImage src={organizerLogo} alt="Tournament organizer" width={112} height={112} className="h-12 w-12 shrink-0 object-contain sm:h-28 sm:w-28 [@media(min-width:1024px)_and_(max-height:760px)]:h-[14dvh] [@media(min-width:1024px)_and_(max-height:760px)]:w-[14dvh]" />}
           </section>
 
-          <section className="flex min-w-0 flex-col justify-center rounded-xl border border-white/15 bg-gradient-to-br from-blue-950/80 via-blue-900/70 to-indigo-950/80 p-2 text-center shadow-lg backdrop-blur-sm sm:p-5 [@media(min-width:1024px)_and_(max-height:760px)]:p-2">
+          <section className="auction-theme-panel-gradient flex min-w-0 flex-col justify-center rounded-xl border border-white/15 p-2 text-center shadow-lg backdrop-blur-sm sm:p-5 [@media(min-width:1024px)_and_(max-height:760px)]:p-2">
             {!currentPlayer && statusBadge}
-            {tournament.status === "setup" && <div className="mt-3 rounded-lg bg-blue-950/40 px-2 py-3 text-yellow-300 sm:mt-5 sm:px-4 sm:py-4">
+            {tournament.status === "setup" && <div className="auction-theme-panel-deep mt-3 rounded-lg px-2 py-3 text-yellow-300 sm:mt-5 sm:px-4 sm:py-4">
               <p className="text-[10px] font-bold uppercase tracking-wide text-white/75 sm:text-xs">{tournament.scheduled_date ? "Auction date" : "Current status"}</p>
               <p className="mt-1 text-base font-black sm:text-2xl">{tournament.scheduled_date ? formatAuctionDate(tournament.scheduled_date) : tournament.status.toUpperCase()}</p>
             </div>}
@@ -232,16 +233,16 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
                 </p>}
                 {currentPlayer.status === "sold" && playerTeam && <p className="break-words text-[10px] font-bold leading-tight text-white/90 sm:text-xs">Sold to: {playerTeam.name}</p>}
                 <dl className="mt-1 flex flex-wrap justify-center gap-1 lg:items-start">
-                  {tournament.show_player_category && displayPlayerCategory(currentPlayer.category) && <div className="inline-flex max-w-full flex-wrap items-baseline gap-x-1 rounded-md border border-cyan-300/30 bg-cyan-950/60 px-1.5 py-0.5 leading-tight">
-                    <dt className="text-[10px] font-bold uppercase tracking-wide text-cyan-200 sm:text-xs">Category</dt>
+                  {tournament.show_player_category && displayPlayerCategory(currentPlayer.category) && <div className="auction-theme-accent-border auction-theme-accent-background inline-flex max-w-full flex-wrap items-baseline gap-x-1 rounded-md border px-1.5 py-0.5 leading-tight">
+                    <dt className="auction-theme-accent-text text-[10px] font-bold uppercase tracking-wide sm:text-xs">Category</dt>
                     <dd className="min-w-0 break-words text-sm font-black text-white [overflow-wrap:anywhere]">{displayPlayerCategory(currentPlayer.category)}</dd>
                   </div>}
                   {tournament.projector_player_fields.includes("skill") && currentPlayer.role?.trim() && <div className="inline-flex max-w-full flex-wrap items-baseline gap-x-1 rounded-md border border-white/20 bg-slate-950/45 px-1.5 py-0.5 leading-tight lg:flex-nowrap">
-                    <dt className="text-[10px] font-bold uppercase tracking-wide text-blue-200 sm:text-xs lg:shrink-0 lg:whitespace-nowrap">Player Role</dt>
+                    <dt className="auction-theme-accent-text text-[10px] font-bold uppercase tracking-wide sm:text-xs lg:shrink-0 lg:whitespace-nowrap">Player Role</dt>
                     <dd className="min-w-0 break-words text-sm font-bold text-white [overflow-wrap:anywhere]">{currentPlayer.role}</dd>
                   </div>}
                   {tournament.projector_player_fields.includes("previous_team") && currentPlayer.previous_team?.trim() && <div className="inline-flex max-w-full flex-wrap items-baseline gap-x-1 rounded-md border border-white/20 bg-slate-950/45 px-1.5 py-0.5 leading-tight">
-                    <dt className="text-[10px] font-bold uppercase tracking-wide text-blue-200 sm:text-xs">Previous team</dt>
+                    <dt className="auction-theme-accent-text text-[10px] font-bold uppercase tracking-wide sm:text-xs">Previous team</dt>
                     <dd className="min-w-0 break-words text-sm font-bold text-white [overflow-wrap:anywhere]">{currentPlayer.previous_team}</dd>
                   </div>}
                 </dl>
@@ -258,7 +259,7 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
         </aside>}
 
         <section className={`flex min-h-0 min-w-0 flex-1 flex-col gap-2 sm:gap-3 ${screen === "sponsors" ? "w-full" : ""}`}>
-          {screen !== "sponsors" && <header className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-1 rounded-xl bg-blue-900/55 px-1.5 py-2 shadow-lg backdrop-blur-sm sm:gap-2 sm:px-4">
+          {screen !== "sponsors" && <header className="auction-theme-panel relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-1 rounded-xl px-1.5 py-2 shadow-lg backdrop-blur-sm sm:gap-2 sm:px-4">
             <nav className="flex rounded-full bg-slate-950/45 p-0.5 sm:p-1" aria-label="Auction viewer screens">
               {(["overview", "players"] as const).map((tab) => <button key={tab} type="button" onClick={() => { setScreen(tab); setSelectedTeamSlug(""); }} aria-current={screen === tab ? "page" : undefined} className={`rounded-full px-0.5 py-1.5 text-[10px] font-black uppercase transition sm:px-3 sm:py-2 sm:text-sm ${screen === tab ? "bg-yellow-400 text-slate-950" : "text-white hover:bg-white/10"}`}>{tab === "overview" ? "Teams" : "Players"}</button>)}
             </nav>
@@ -276,7 +277,7 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
             </div>
           </header>}
 
-          {screen === "players" && <div className="relative z-10 flex shrink-0 items-center gap-1 rounded-xl bg-blue-900/50 p-1.5 shadow-md backdrop-blur-sm sm:gap-2 sm:p-3">
+          {screen === "players" && <div className="auction-theme-panel-muted relative z-10 flex shrink-0 items-center gap-1 rounded-xl p-1.5 shadow-md backdrop-blur-sm sm:gap-2 sm:p-3">
             <div className="min-w-0 max-w-16 shrink sm:max-w-36 [@media(min-width:1024px)_and_(max-width:1100px)]:max-w-16">
             <ViewerSelect label="Filter players by category" value={filterCategory} onChange={setFilterCategory} compactLabel={filterCategory === "all" ? "ALL" : undefined} options={[
               { value: "all", label: "All categories" },
@@ -291,7 +292,7 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
             {screen === "overview" && !selectedTeam && <div className="grid gap-2 sm:grid-cols-2">
               {teamRows.map(({ team, roster }) => {
                 const maxBid = getMaxBid(team.points_remaining, roster.length, tournament.min_squad_size, tournament.base_price, team.rtm_count ?? 0);
-                return <button type="button" key={team.id} onClick={() => setSelectedTeamSlug(team.slug)} className="flex min-w-0 items-center gap-2 rounded-xl bg-blue-900/50 p-2.5 text-left shadow-md backdrop-blur-sm transition hover:bg-blue-900/70 focus:outline-none focus:ring-2 focus:ring-yellow-400 sm:gap-3 sm:p-3">
+                return <button type="button" key={team.id} onClick={() => setSelectedTeamSlug(team.slug)} className="auction-theme-panel-muted flex min-w-0 items-center gap-2 rounded-xl p-2.5 text-left shadow-md backdrop-blur-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-yellow-400 sm:gap-3 sm:p-3">
                   <TeamMark name={team.name} logoUrl={team.logo_url} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[10px] font-black uppercase text-white sm:text-sm">{team.name}</p>
@@ -307,7 +308,7 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
             </div>}
 
             {screen === "overview" && selectedTeam && <section>
-              <div className="mb-2 flex flex-wrap items-center gap-3 rounded-xl bg-blue-900/50 p-3 shadow-md backdrop-blur-sm">
+              <div className="auction-theme-panel-muted mb-2 flex flex-wrap items-center gap-3 rounded-xl p-3 shadow-md backdrop-blur-sm">
                 <div className="flex min-w-0 flex-[1_1_18rem] items-center gap-3">
                   <button type="button" onClick={() => setSelectedTeamSlug("")} className="shrink-0 rounded-lg bg-slate-950/40 px-3 py-2 text-xs font-bold text-white">← Teams</button>
                   <TeamMark name={selectedTeam.name} logoUrl={selectedTeam.logo_url} size="sm" />
@@ -327,25 +328,25 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
             </section>}
 
             {screen === "sponsors" && (sponsors.length > 0 ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-              {sponsors.map((sponsor) => <a key={sponsor.id} href={sponsor.website_url || undefined} target={sponsor.website_url ? "_blank" : undefined} rel={sponsor.website_url ? "noreferrer" : undefined} aria-label={`${sponsor.sponsor_title ? `${sponsor.sponsor_title}: ` : ""}${sponsor.name}`} className="flex min-h-48 min-w-0 flex-col items-center justify-center gap-3 rounded-xl border border-cyan-100/20 bg-gradient-to-br from-slate-950/95 via-blue-950/95 to-sky-900/90 p-4 text-center text-white shadow-lg backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-200 sm:min-h-56">
-                {sponsor.sponsor_title && <p className="max-w-full rounded-full border border-cyan-300/30 bg-cyan-300/10 px-3 py-1 text-xs font-black uppercase tracking-wide text-cyan-100 [overflow-wrap:anywhere] sm:text-sm">{sponsor.sponsor_title}</p>}
+              {sponsors.map((sponsor) => <a key={sponsor.id} href={sponsor.website_url || undefined} target={sponsor.website_url ? "_blank" : undefined} rel={sponsor.website_url ? "noreferrer" : undefined} aria-label={`${sponsor.sponsor_title ? `${sponsor.sponsor_title}: ` : ""}${sponsor.name}`} className="auction-theme-accent-border auction-theme-panel-gradient auction-theme-outline flex min-h-48 min-w-0 flex-col items-center justify-center gap-3 rounded-xl border p-4 text-center text-white shadow-lg backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 sm:min-h-56">
+                {sponsor.sponsor_title && <p className="auction-theme-accent-border auction-theme-accent-background auction-theme-accent-text max-w-full rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide [overflow-wrap:anywhere] sm:text-sm">{sponsor.sponsor_title}</p>}
                 {sponsor.logo_url && <AuctionImage src={sponsor.logo_url} alt="" width={160} height={160} className="h-28 w-28 rounded-lg bg-white p-1 object-contain shadow-md sm:h-36 sm:w-36" />}
                 <p className="max-w-full text-base font-black text-amber-200 [overflow-wrap:anywhere] sm:text-lg">{sponsor.name}</p>
               </a>)}
-            </div> : <p className="text-center text-sm text-white/75">No sponsors have been added yet.</p>)}
+            </div> : <p className="auction-empty-sponsors text-center text-sm text-white/75">No sponsors have been added yet.</p>)}
           </div>
         </section>
       </div>
 
-      {screen !== "sponsors" && sponsors.length > 0 && <section aria-label="Tournament sponsors" className="flex shrink-0 items-center gap-2 bg-blue-950/90 px-2 py-1.5 sm:px-4">
+      {screen !== "sponsors" && sponsors.length > 0 && <section aria-label="Tournament sponsors" className="auction-theme-panel-deep flex shrink-0 items-center gap-2 px-2 py-1.5 sm:px-4">
         <h2 className="shrink-0 text-[9px] font-black uppercase tracking-wide text-white/80 sm:text-xs">Sponsors</h2>
         <div className="sponsor-strip min-w-0 flex-1">
           <div className="sponsor-strip-track" style={{ animationDuration: `${Math.max(20, sponsors.length * 5)}s` }}>
             {[false, true].map((duplicate) => <div key={String(duplicate)} className={`sponsor-strip-group${duplicate ? " sponsor-strip-duplicate" : ""}`} aria-hidden={duplicate || undefined}>
-              {sponsors.map((sponsor) => <a key={sponsor.id} href={sponsor.website_url || undefined} target={sponsor.website_url ? "_blank" : undefined} rel={sponsor.website_url ? "noreferrer" : undefined} tabIndex={duplicate ? -1 : undefined} aria-label={`${sponsor.sponsor_title ? `${sponsor.sponsor_title}: ` : ""}${sponsor.name}`} className="flex h-12 max-w-56 shrink-0 items-center gap-2 rounded-lg border border-cyan-100/20 bg-gradient-to-br from-slate-950/95 via-blue-950/95 to-sky-900/90 px-3 text-white shadow-lg lg:h-24 lg:max-w-80 lg:rounded-xl">
+              {sponsors.map((sponsor) => <a key={sponsor.id} href={sponsor.website_url || undefined} target={sponsor.website_url ? "_blank" : undefined} rel={sponsor.website_url ? "noreferrer" : undefined} tabIndex={duplicate ? -1 : undefined} aria-label={`${sponsor.sponsor_title ? `${sponsor.sponsor_title}: ` : ""}${sponsor.name}`} className="auction-theme-accent-border auction-theme-panel-gradient flex h-12 max-w-56 shrink-0 items-center gap-2 rounded-lg border px-3 text-white shadow-lg lg:h-24 lg:max-w-80 lg:rounded-xl">
                 {sponsor.logo_url && <AuctionImage src={sponsor.logo_url} alt="" width={80} height={80} className="h-10 w-10 shrink-0 rounded-md bg-white p-0.5 object-contain shadow-md lg:h-20 lg:w-20 lg:rounded-lg lg:p-1" />}
                 <span className="min-w-0">
-                  {sponsor.sponsor_title && <span className="block w-fit max-w-full truncate rounded-full border border-cyan-300/30 bg-cyan-300/10 px-1.5 text-[9px] font-black uppercase tracking-wide text-cyan-100 lg:px-2 lg:py-0.5 lg:text-[10px]">{sponsor.sponsor_title}</span>}
+                  {sponsor.sponsor_title && <span className="auction-theme-accent-border auction-theme-accent-background auction-theme-accent-text block w-fit max-w-full truncate rounded-full border px-1.5 text-[9px] font-black uppercase tracking-wide lg:px-2 lg:py-0.5 lg:text-[10px]">{sponsor.sponsor_title}</span>}
                   <span className="block truncate text-xs font-black lg:mt-1 lg:text-sm">{sponsor.name}</span>
                 </span>
               </a>)}
@@ -354,7 +355,7 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
         </div>
       </section>}
 
-      <nav className="z-20 flex h-[52px] shrink-0 items-center justify-center gap-2 bg-blue-950/95 px-2 shadow-[0_-8px_24px_rgba(15,23,42,0.2)] sm:h-[56px] sm:gap-16 sm:px-4" aria-label="Viewer navigation">
+      <nav className="auction-theme-panel-deep z-20 flex h-[52px] shrink-0 items-center justify-center gap-2 px-2 shadow-[0_-8px_24px_rgba(15,23,42,0.2)] sm:h-[56px] sm:gap-16 sm:px-4" aria-label="Viewer navigation">
         <button type="button" onClick={showHome} className={`flex min-h-11 min-w-16 flex-col items-center justify-center gap-1 text-[10px] font-black uppercase ${activeBottomTab === "home" ? "text-yellow-300" : "text-slate-300"}`}><span aria-hidden="true" className="text-xl leading-none">⌂</span>Home</button>
         <button type="button" onClick={showSponsors} className={`flex min-h-11 min-w-16 flex-col items-center justify-center gap-1 text-[10px] font-black uppercase ${activeBottomTab === "sponsor" ? "text-yellow-300" : "text-slate-300"}`}><span aria-hidden="true" className="text-xl leading-none">★</span>Sponsor</button>
         <DeveloperWatermark compact prominent />

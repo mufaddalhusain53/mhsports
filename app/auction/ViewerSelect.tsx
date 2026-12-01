@@ -72,7 +72,7 @@ export default function ViewerSelect<T extends string>({ label, value, options, 
       {compactLabel ? <><span className="min-w-0 truncate sm:hidden [@media(min-width:1024px)_and_(max-width:1100px)]:inline">{compactLabel}</span><span className="hidden max-w-28 truncate sm:inline [@media(min-width:1024px)_and_(max-width:1100px)]:hidden">{selectedLabel}</span></> : <span className="min-w-0 max-w-28 truncate">{selectedLabel}</span>}
       <span aria-hidden="true" className={`text-yellow-300 transition-transform ${open ? "rotate-180" : ""}`}>⌄</span>
     </button>
-    {open && <div ref={menuRef} id={menuId} role="menu" aria-label={label} style={{ maxHeight: placement.maxHeight }} className={`absolute z-30 w-40 overflow-y-auto rounded-xl border border-white/20 bg-blue-950 p-1.5 shadow-xl ${placement.left ? "left-0" : "right-0"} ${placement.above ? "bottom-full mb-2" : "top-full mt-2"}`}>
+    {open && <div ref={menuRef} id={menuId} role="menu" aria-label={label} style={{ maxHeight: placement.maxHeight }} className={`auction-theme-panel-deep absolute z-30 w-40 overflow-y-auto rounded-xl border border-white/20 p-1.5 shadow-xl ${placement.left ? "left-0" : "right-0"} ${placement.above ? "bottom-full mb-2" : "top-full mt-2"}`}>
       {options.map((option) => <button key={option.value} type="button" role="menuitemradio" aria-checked={value === option.value} tabIndex={value === option.value ? 0 : -1} onClick={() => {
           onChange(option.value);
           setOpen(false);

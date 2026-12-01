@@ -35,6 +35,7 @@ function renderSetup(status, tab = "players", options = {}) {
   new Function("require", "exports", code)((name) => {
     if (name === "react") return react;
     if (name === "@/lib/auction/projector-fields") return require("../../../lib/auction/projector-fields.ts");
+    if (name === "@/lib/auction/color-theme") return require("../../../lib/auction/color-theme.ts");
     if (name === "@/lib/auction/domains") return require("../../../lib/auction/domains.ts");
     if (name === "@/lib/auction/pricing") return { getAuctionBasePrice: () => 0 };
     if (name === "@/lib/auction/sponsors") return { sortSponsors: (sponsors) => sponsors };
@@ -89,6 +90,16 @@ test("overview offers the viewer squad view setting", () => {
   assert.match(html, /<option value="cards" selected="">Cards<\/option>/);
   assert.match(html, /<option value="field">Field view<\/option>/);
   assert.match(html, /Save squad view/);
+});
+
+test("overview offers tournament color palettes for the public viewer and projector", () => {
+  const html = renderSetup("setup", "overview");
+  assert.match(html, /Auction color palette/);
+  for (const [value, label] of [["blue", "Ocean Blue"], ["emerald", "Forest Green"], ["crimson", "Crimson"], ["violet", "Royal Purple"], ["orange", "Sunset Orange"], ["teal", "Deep Teal"], ["magenta", "Vibrant Magenta"], ["gold", "Golden Amber"], ["light-sky", "Light Sky"], ["light-mint", "Light Mint"], ["light-lavender", "Light Lavender"], ["light-peach", "Light Peach"]]) {
+    assert.match(html, new RegExp(`name="auction-color-theme"[^>]*value="${value}"`));
+    assert.match(html, new RegExp(`>${label}</label>`));
+  }
+  assert.match(html, /Save color palette/);
 });
 
 test("overview includes a category visibility checkbox", () => {

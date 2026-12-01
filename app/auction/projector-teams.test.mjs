@@ -75,12 +75,64 @@ test("projector displays the developer watermark", () => {
   assert.match(renderProjector(8), /Developed By Beyond Boundaries/);
 });
 
+test("projector uses the tournament color palette", () => {
+  for (const theme of ["crimson", "light-sky", "light-mint", "light-lavender", "light-peach"]) {
+    assert.match(renderProjector(1, false, { tournament: { color_theme: theme } }), new RegExp(`data-auction-color-theme="${theme}"`));
+  }
+});
+
+test("spotlight leaves the center background uncovered and highlights bidding information", () => {
+  const player = { id: "player", player_number: 1, full_name: "Player", category: "A", status: "available" };
+  for (const colorTheme of ["blue", "light-mint"]) {
+    const html = renderProjector(1, false, { tab: "live", players: [player], tournament: { projector_theme: "spotlight", color_theme: colorTheme, current_player_id: "player", current_bid_team_id: "team-0" } });
+    assert.doesNotMatch(html, /auction-theme-content-gradient|bg-slate-950\/25/);
+    assert.match(html, /class="auction-projector-info[^"]*">Bidding team/);
+    assert.match(html, /class="auction-projector-info[^"]*">Team 0/);
+  }
+});
+
 test("spotlight uses the large projector logo for the bidding and winning team", () => {
   const player = { id: "player", player_number: 1, full_name: "Player", category: "A", status: "available" };
   const options = { tab: "live", players: [player], tournament: { projector_theme: "spotlight", current_player_id: "player", current_bid_team_id: "team-0", current_bid: 10 } };
   assert.match(renderProjector(1, false, options), /data-team="Team 0" data-size="projector"/);
   assert.match(renderProjector(1, false, { ...options, players: [{ ...player, status: "sold", sold_team_id: "team-0" }], tournament: { ...options.tournament, current_bid_team_id: null } }), /data-team="Team 0" data-size="projector"/);
   assert.doesNotMatch(renderProjector(1, false, { ...options, tournament: { ...options.tournament, current_bid_team_id: null } }), /data-size="projector"/);
+});
+
+test("spotlight introduces the current available player using configured details", () => {
+  const player = { id: "player", player_number: 7, full_name: "New Player", category: "Gold", role: "Bowler", batting_style: "Right hand", status: "available", photo_url: null };
+  const options = { tab: "live", players: [player], playerFields: ["skill"], tournament: { status: "live", projector_theme: "spotlight", current_player_id: "player" } };
+  const html = renderProjector(1, false, options);
+  const introduction = html.split('class="auction-player-introduction"')[1].split('auction-player-live-during-intro')[0];
+  assert.match(introduction, /New Player/);
+  assert.match(introduction, /#7/);
+  assert.match(introduction, /Gold/);
+  assert.match(introduction, /Bowler/);
+  assert.doesNotMatch(introduction, /Right hand/);
+  assert.doesNotMatch(renderProjector(1, false, { ...options, showCategory: false }), /auction-player-introduction-details[^]*?>Category</);
+  for (const changed of [
+    { players: [{ ...player, status: "sold" }] },
+    { players: [{ ...player, status: "unsold" }] },
+    { tournament: { ...options.tournament, current_player_id: "other-player" } },
+    { tab: "teams" },
+    { tournament: { ...options.tournament, status: "completed" } },
+    { tournament: { ...options.tournament, projector_theme: "classic" } },
+  ]) {
+    assert.doesNotMatch(renderProjector(1, false, { ...options, ...changed }), /class="auction-player-introduction"/);
+  }
+});
+
+test("spotlight stays enlarged until a team bids, even with a displayed base price", () => {
+  const players = [{ id: "one", player_number: 1, full_name: "Player", category: "A", status: "available" }];
+  const tournament = { status: "live", projector_theme: "spotlight", current_player_id: "one", current_bid: 100, current_bid_team_id: null };
+  const options = { tab: "live", players, tournament };
+  assert.match(renderProjector(1, false, options), /class="auction-player-introduction"/);
+  const afterBid = renderProjector(1, false, { ...options, tournament: { ...tournament, current_bid_team_id: "team-0" } });
+  assert.match(afterBid, /class="auction-player-introduction auction-player-introduction-dismissed"/);
+  assert.match(afterBid, /auction-player-live-transition/);
+  assert.doesNotMatch(afterBid, /auction-player-live-during-intro/);
+  const unsold = renderProjector(1, false, { ...options, players: [{ ...players[0], status: "unsold" }] });
+  assert.doesNotMatch(unsold, /auction-player-introduction|auction-player-live-transition/);
 });
 
 test("team grid renders every team without pagination", () => {

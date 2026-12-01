@@ -53,6 +53,8 @@ test("public navigation moves the admin link to the footer", () => {
   });
   const navbar = renderToStaticMarkup(React.createElement(Navbar, { brand: "site" }));
   const footer = renderToStaticMarkup(React.createElement(Footer, { showAdminLink: true }));
+  assert.equal((navbar.match(/href="\/auction"/g) ?? []).length, 1);
+  assert.match(navbar, />Live Auctions<\/a>/);
   assert.doesNotMatch(navbar, /href="\/admin"/);
   assert.match(footer, /href="\/admin"[^>]*>Admin Login<\/a>/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(Footer)), /Admin Login/);

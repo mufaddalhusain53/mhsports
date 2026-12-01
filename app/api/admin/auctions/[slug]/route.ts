@@ -3,6 +3,7 @@ import { isAdminAuthenticated, verifyAdminPin } from "@/lib/admin/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isProjectorPlayerFields, type ProjectorPlayerField } from "@/lib/auction/projector-fields";
 import { isProjectorTheme, type ProjectorTheme } from "@/lib/auction/projector-theme";
+import { isAuctionColorTheme, type AuctionColorTheme } from "@/lib/auction/color-theme";
 import { isViewerSquadView, type ViewerSquadView } from "@/lib/auction/viewer-squad-view";
 
 type Context = { params: Promise<{ slug: string }> };
@@ -23,6 +24,7 @@ type AuctionAction =
   | { action: "rtm_visibility"; enabled: boolean }
   | { action: "projector_player_fields"; fields: ProjectorPlayerField[]; showCategory?: boolean }
   | { action: "projector_theme"; theme: ProjectorTheme }
+  | { action: "color_theme"; theme: AuctionColorTheme }
   | { action: "viewer_squad_view"; view: ViewerSquadView }
   | { action: "tournament_name"; name: string }
   | { action: "presentation"; tournamentLogoUrl: string | null; organizerLogoUrls: string[] }
@@ -613,6 +615,19 @@ export async function PATCH(request: Request, { params }: Context) {
         .select("id")
         .maybeSingle();
       if (error) return NextResponse.json({ error: `Unable to save projector theme: ${error.message}` }, { status: 500 });
+      if (!data) return NextResponse.json({ error: "Tournament not found." }, { status: 404 });
+      break;
+    }
+    case "color_theme": {
+      if (!isAuctionColorTheme(action.theme)) {
+        return NextResponse.json({ error: "Choose a valid auction color theme." }, { status: 400 });
+      }
+      const { data, error } = await supabaseAdmin.from("auction_tournaments")
+        .update({ color_theme: action.theme, updated_at: new Date().toISOString() })
+        .eq("id", tournament.id)
+        .select("id")
+        .maybeSingle();
+      if (error) return NextResponse.json({ error: `Unable to save auction color theme: ${error.message}` }, { status: 500 });
       if (!data) return NextResponse.json({ error: "Tournament not found." }, { status: 404 });
       break;
     }

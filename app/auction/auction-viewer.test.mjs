@@ -63,6 +63,13 @@ test("viewer places the watermark in bottom navigation on mobile and desktop", (
   }
 });
 
+test("public viewer exposes the selected tournament color palette", () => {
+  for (const theme of ["emerald", "light-sky", "light-mint", "light-lavender", "light-peach"]) {
+    const html = renderTeam([], "cards", true, "overview", { color_theme: theme });
+    assert.match(html, new RegExp(`data-auction-color-theme="${theme}"`));
+  }
+});
+
 test("colored status counts become accessible filters only on the player screen", () => {
   const players = [
     { id: "p1", full_name: "Player One", player_number: 1, category: "Gold", status: "sold" },
@@ -171,6 +178,7 @@ test("viewer loading uses the tournament logo or Beyond Auctions on both loading
       const exports = {};
       new Function("require", "exports", source)((name) => {
         if (name === "@/lib/supabase/admin") return { supabaseAdmin };
+        if (name === "@/lib/auction/tournament-identity") return { getTournamentIdentity: () => supabaseAdmin.from().select().eq().maybeSingle() };
         if (name === "./auction-public") return { __esModule: true, default: () => null };
         if (name === "next/server") return { NextResponse: { redirect: (url, options) => ({ url: String(url), options }) } };
         return require(name);

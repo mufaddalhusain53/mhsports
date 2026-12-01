@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import AuctionImage from "@/app/components/AuctionImage";
 import TeamMark from "@/app/auction/TeamMark";
 import { getAuctionBasePrice, upsertAuctionCategory, type AuctionPriceCategory } from "@/lib/auction/pricing";
+import type { AuctionColorTheme } from "@/lib/auction/color-theme";
 import { supabase } from "@/lib/supabase/client";
 
 type Team = { id: string; name: string; logo_url: string | null; points_remaining: number; player_count: number };
@@ -32,6 +33,7 @@ type Tournament = {
   current_bid: number | null;
   current_bid_team_id: string | null;
   tournament_logo_url: string | null;
+  color_theme: AuctionColorTheme;
 };
 type OverlayData = { tournament: Tournament; teams: Team[]; player: Player | null; categories: AuctionPriceCategory[] };
 
@@ -151,7 +153,7 @@ export default function AuctionOverlay({ slug }: { slug: string }) {
     return () => { void supabase.removeChannel(channel); };
   }, [data?.tournament.id, refresh, slug]);
 
-  if (!data) return <main className="youtube-auction-overlay">
+  if (!data) return <main data-auction-color-theme="blue" className="youtube-auction-overlay">
     {error && <p role="alert" className="rounded-lg bg-red-950/90 px-4 py-2 text-sm font-bold text-white">{error}</p>}
   </main>;
 
@@ -170,7 +172,7 @@ export default function AuctionOverlay({ slug }: { slug: string }) {
   const priceLabel = result ? (result === "UNSOLD" ? "UNSOLD AT" : "SOLD FOR") : tournament.current_bid === null ? "BASE PRICE" : "CURRENT BID";
 
   return (
-    <main className="youtube-auction-overlay" aria-label="Live auction stream overlay">
+    <main data-auction-color-theme={tournament.color_theme ?? "blue"} className="youtube-auction-overlay" aria-label="Live auction stream overlay">
       <section className="youtube-auction-lower-third">
         <div className="youtube-overlay-player-panel">
           <div className="youtube-overlay-player-photo-wrap">
@@ -193,7 +195,7 @@ export default function AuctionOverlay({ slug }: { slug: string }) {
               <p className="youtube-overlay-player-meta">{[player?.role, player?.batting_style, player?.bowling_style].filter(Boolean).join("  ·  ") || "Auction player"}</p>
               {player?.category && <p className="youtube-overlay-player-category">Category · {player.category}</p>}
             </div>
-            <div className={`youtube-overlay-bid-card ${result ? "youtube-overlay-bid-result" : ""}`}>
+            <div className={`auction-dark-surface youtube-overlay-bid-card ${result ? "youtube-overlay-bid-result" : ""}`}>
               <span className="youtube-overlay-bid-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none"><path d="M12 3v18m5-13.5c0-1.7-2.2-3-5-3s-5 1.3-5 3 2.2 3 5 3 5 1.3 5 3-2.2 3-5 3-5-1.3-5-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
               </span>

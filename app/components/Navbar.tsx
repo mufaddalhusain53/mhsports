@@ -7,6 +7,7 @@ import { INTER_MOHALLA_ENABLED } from "@/lib/tournament-features";
 const exploreLinks = [
   { href: "/", label: "Home" },
   { href: "/tournaments", label: "Tournaments" },
+  { href: "/auction", label: "Live Auctions" },
   { href: "/about", label: "About Mufaddal Husain Sports" },
 ];
 
