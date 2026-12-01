@@ -160,8 +160,13 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
     ? teams.find((team) => team.id === currentPlayer.sold_team_id)
     : currentPlayer?.status === "available" ? currentBidTeam : undefined;
   const organizerLogo = tournament.organizer_logo_urls?.[0];
-  const availableCount = players.filter((player) => player.status === "available").length;
-  const unsoldCount = players.filter((player) => player.status === "unsold").length;
+  const statusPlayers = useMemo(
+    () => screen === "players" && filterCategory !== "all" ? players.filter((player) => player.category === filterCategory) : players,
+    [players, screen, filterCategory]
+  );
+  const statusSoldCount = statusPlayers.filter((player) => player.status === "sold").length;
+  const availableCount = statusPlayers.filter((player) => player.status === "available").length;
+  const unsoldCount = statusPlayers.filter((player) => player.status === "unsold").length;
   const teamRows = useMemo(() => teams.map((team) => ({
     team,
     roster: soldPlayers.filter((player) => player.sold_team_id === team.id),
@@ -265,9 +270,9 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
             </nav>
             <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
               {screen === "players"
-                ? <button type="button" aria-label={`All players: ${players.length}`} aria-pressed={filterStatus === "all"} onClick={() => setFilterStatus("all")} className={`min-h-8 rounded-full bg-slate-500 px-0.5 py-1 text-[10px] font-black uppercase text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 sm:px-2 ${filterStatus === "all" ? "ring-2 ring-white" : ""}`}>All<span className="mx-0.5 sm:hidden">·</span><span className="hidden sm:inline"> · </span>{players.length}</button>
-                : <span aria-label={`All players: ${players.length}`} className="rounded-full bg-slate-500 px-0.5 py-1 text-[10px] font-black uppercase text-white sm:px-2">All<span className="mx-0.5 sm:hidden">·</span><span className="hidden sm:inline"> · </span>{players.length}</span>}
-              {([["sold", "Sold", soldPlayers.length, "bg-green-600"], ["unsold", "Unsold", unsoldCount, "bg-red-500"], ["available", "Available", availableCount, "bg-amber-500"]] as const).map(([value, label, count, color]) => {
+                ? <button type="button" aria-label={`All players: ${statusPlayers.length}`} aria-pressed={filterStatus === "all"} onClick={() => setFilterStatus("all")} className={`min-h-8 rounded-full bg-slate-500 px-0.5 py-1 text-[10px] font-black uppercase text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 sm:px-2 ${filterStatus === "all" ? "ring-2 ring-white" : ""}`}>All<span className="mx-0.5 sm:hidden">·</span><span className="hidden sm:inline"> · </span>{statusPlayers.length}</button>
+                : <span aria-label={`All players: ${statusPlayers.length}`} className="rounded-full bg-slate-500 px-0.5 py-1 text-[10px] font-black uppercase text-white sm:px-2">All<span className="mx-0.5 sm:hidden">·</span><span className="hidden sm:inline"> · </span>{statusPlayers.length}</span>}
+              {([["sold", "Sold", statusSoldCount, "bg-green-600"], ["unsold", "Unsold", unsoldCount, "bg-red-500"], ["available", "Available", availableCount, "bg-amber-500"]] as const).map(([value, label, count, color]) => {
                 const content = <>{label === "Available" ? "Avl" : label}<span className="mx-0.5 sm:hidden">·</span><span className="hidden sm:inline"> · </span>{count}</>;
                 const classes = `${color} rounded-full px-0.5 py-1 text-[10px] font-black uppercase text-white min-[375px]:px-1 sm:px-2`;
                 return screen === "players"

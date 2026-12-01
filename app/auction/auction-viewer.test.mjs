@@ -21,8 +21,8 @@ const searchCode = ts.transpileModule(readFileSync(new URL("./PlayerSearch.tsx",
 const searchExports = {};
 new Function("require", "exports", searchCode)(require, searchExports);
 
-function renderTeam(players, squadView = "cards", showCategory = true, screen = "overview", tournamentOverrides = {}, sponsors = []) {
-  const states = [screen, "team-one", "unsold", "all", "no match", "home"];
+function renderTeam(players, squadView = "cards", showCategory = true, screen = "overview", tournamentOverrides = {}, sponsors = [], filters = {}) {
+  const states = [screen, "team-one", filters.status ?? "unsold", filters.category ?? "all", filters.search ?? "no match", "home"];
   const react = {
     ...React,
     useState: () => [states.shift(), () => {}],
@@ -89,6 +89,25 @@ test("colored status counts become accessible filters only on the player screen"
   assert.match(html, /aria-label="All players: 3" aria-pressed="false"[^>]*bg-slate-500[^>]*>All<span[^>]*>·<\/span><span[^>]*> · <\/span>3<\/button>/);
   assert.match(overview, /<span aria-label="All players: 3"[^>]*bg-slate-500[^>]*>All<span[^>]*>·<\/span><span[^>]*> · <\/span>3<\/span>/);
   assert.match(html, /<input[^>]*aria-label="Search players"[^>]*\/><\/div><span aria-label="0 of 3 players"[^>]*>0\/3<\/span><\/div>/);
+});
+
+test("player status counts follow the category, independently of status and search filters", () => {
+  const players = [
+    ...Array.from({ length: 8 }, (_, index) => ({ id: `a${index}`, full_name: `Player A${index}`, player_number: index + 1, category: "A", status: "sold" })),
+    { id: "b1", full_name: "Player B1", player_number: 9, category: "B", status: "unsold" },
+    { id: "b2", full_name: "Player B2", player_number: 10, category: "B", status: "available" },
+  ];
+  const render = (screen, filters) => renderTeam(players, "cards", true, screen, {}, [], filters);
+  for (const [category, expected] of [["A", [8, 8, 0, 0]], ["B", [2, 0, 1, 1]], ["all", [10, 8, 1, 1]], ["missing", [0, 0, 0, 0]]]) {
+    const html = render("players", { category, status: "unsold", search: "does not match" });
+    for (const [index, label] of ["All", "Sold", "Unsold", "Available"].entries()) {
+      assert.match(html, new RegExp(`aria-label="${label} players: ${expected[index]}"`));
+    }
+  }
+  const overview = render("overview", { category: "A" });
+  assert.match(overview, /aria-label="All players: 10"/);
+  assert.match(overview, /aria-label="Unsold: 1"/);
+  assert.match(overview, /aria-label="Available: 1"/);
 });
 
 test("viewer player list uses the dense responsive grid", () => {
