@@ -66,6 +66,92 @@ function request(enabled) {
 
 const context = { params: Promise.resolve({ slug: "test" }) };
 
+function createReauctionHandler({ authenticated = true, updateError = null } = {}) {
+  const players = [
+    { id: "a-unsold", tournament_id: "tournament-1", category: "A", status: "unsold", sold_team_id: "old", sold_price: 10, rtm_team_id: "old" },
+    { id: "a-sold", tournament_id: "tournament-1", category: "A", status: "sold" },
+    { id: "a-available", tournament_id: "tournament-1", category: "A", status: "available" },
+    { id: "b-unsold", tournament_id: "tournament-1", category: "B", status: "unsold" },
+    { id: "other", tournament_id: "tournament-2", category: "A", status: "unsold" },
+  ];
+  const dependencies = {
+    "next/server": { NextResponse: Response },
+    "@/lib/admin/auth": { isAdminAuthenticated: async () => authenticated },
+    "@/lib/auction/projector-fields": fieldsExports,
+    "@/lib/auction/projector-theme": themeExports,
+    "@/lib/auction/color-theme": colorThemeExports,
+    "@/lib/auction/viewer-squad-view": squadViewExports,
+    "@/lib/supabase/admin": {
+      supabaseAdmin: {
+        from(table) {
+          if (table === "auction_tournaments") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "tournament-1" }, error: null }) }) }) };
+          assert.equal(table, "auction_players");
+          return { update(values) {
+            const filters = [];
+            const execute = () => {
+              if (updateError) return { data: null, error: updateError };
+              const matches = players.filter((player) => filters.every(([key, value]) => player[key] === value));
+              for (const player of matches) Object.assign(player, values);
+              return { data: matches.map(({ id }) => ({ id })), error: null };
+            };
+            const query = {
+              eq(key, value) { filters.push([key, value]); return query; },
+              select: async () => execute(),
+              then: (resolve, reject) => Promise.resolve(execute()).then(resolve, reject),
+            };
+            return query;
+          } };
+        },
+      },
+    },
+  };
+  const exports = {};
+  new Function("require", "exports", compiled)((name) => {
+    assert.ok(name in dependencies, `Unexpected dependency: ${name}`);
+    return dependencies[name];
+  }, exports);
+  return { PATCH: exports.PATCH, players };
+}
+
+function reauctionRequest(fields = {}) {
+  return new Request("http://localhost/api/admin/auctions/test", {
+    method: "PATCH",
+    body: JSON.stringify({ action: "reauction_unsold", ...fields }),
+  });
+}
+
+test("filtered re-auction updates only unsold players in the selected tournament and category", async () => {
+  const handler = createReauctionHandler();
+  const response = await handler.PATCH(reauctionRequest({ category: "A" }), context);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).count, 1);
+  assert.deepEqual(handler.players.map(({ status }) => status), ["available", "sold", "available", "unsold", "unsold"]);
+  assert.equal(handler.players[0].sold_team_id, null);
+  assert.equal(handler.players[0].sold_price, null);
+  assert.equal(handler.players[0].rtm_team_id, null);
+});
+
+test("all-unsold re-auction retains its original tournament-wide behavior", async () => {
+  const handler = createReauctionHandler();
+  assert.equal((await handler.PATCH(reauctionRequest(), context)).status, 200);
+  assert.deepEqual(handler.players.map(({ status }) => status), ["available", "sold", "available", "available", "unsold"]);
+});
+
+test("filtered re-auction rejects invalid or empty categories and reports failures", async () => {
+  const handler = createReauctionHandler();
+  for (const category of ["", " ", null, 2, "A".repeat(81)]) {
+    assert.equal((await handler.PATCH(reauctionRequest({ category }), context)).status, 400);
+  }
+  assert.equal((await handler.PATCH(reauctionRequest({ category: "missing" }), context)).status, 409);
+  assert.equal(handler.players[0].status, "unsold");
+  assert.equal((await createReauctionHandler({ authenticated: false }).PATCH(reauctionRequest(), context)).status, 401);
+  for (const fields of [{}, { category: "A" }]) {
+    const response = await createReauctionHandler({ updateError: { message: "database unavailable" } }).PATCH(reauctionRequest(fields), context);
+    assert.equal(response.status, 500);
+    assert.match((await response.json()).error, /database unavailable/);
+  }
+});
+
 test("RTM visibility can be enabled and disabled for the tournament", async () => {
   const handler = createHandler();
   for (const enabled of [false, true]) {

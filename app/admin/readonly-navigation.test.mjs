@@ -18,6 +18,7 @@ function loadPage(path, role, mohallaEnabled = false) {
   new Function("require", "exports", compiled)((name) => {
     if (name === "react/jsx-runtime") return require(name);
     if (name === "next/link") return { __esModule: true, default: "a" };
+    if (name === "next/image") return { __esModule: true, default: ({ src, alt }) => React.createElement("img", { src, alt }) };
     if (name === "next/navigation") return { notFound: () => { throw new Error("NOT_FOUND"); } };
     if (name === "@/lib/tournament-features") return { INTER_MOHALLA_ENABLED: mohallaEnabled };
     if (name === "../../lib/admin/auth") return { getAdminRole: async () => role };
@@ -44,6 +45,17 @@ test("view-only navigation exposes registration sections but not privileged sect
   assert.match(html, /Jersey Form Management/);
   assert.doesNotMatch(html, /Player Survey Management/);
   assert.doesNotMatch(html, /Leaderboard Update|Auction Hosting/);
+  assert.match(html, /View-only access/);
+  assert.doesNotMatch(html, /href="\/admin\/auctions"/);
+});
+
+test("admin dashboard retains all privileged section links", async () => {
+  const html = renderToStaticMarkup(await loadPage("./page.tsx", "super")());
+  for (const href of ["/admin/friendship-cup/leaderboard", "/admin/quadclash100/leaderboard", "/admin/quadclash100/player-registration", "/admin/quadclash100/jersey", "/admin/auctions"]) {
+    assert.ok(html.includes(`href="${href}"`));
+  }
+  assert.doesNotMatch(html, /View-only access/);
+  assert.match(renderToStaticMarkup(await loadPage("./page.tsx", null)()), /login/);
 });
 
 test("direct privileged page access is denied while registration pages are available", async () => {

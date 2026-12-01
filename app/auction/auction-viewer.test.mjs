@@ -111,6 +111,25 @@ test("category selector keeps the full accessible name when the trigger is abbre
   assert.match(html, /class="min-w-0 truncate sm:hidden [^"]*">ALL<\/span><span class="hidden max-w-28 truncate sm:inline [^"]*">All categories<\/span>/);
 });
 
+test("admin dropdown menus identify the selected option and retain their labels", () => {
+  const source = ts.transpileModule(readFileSync(new URL("./ViewerSelect.tsx", import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const exports = {};
+  const react = { ...React, useEffect: () => {}, useId: () => "menu", useRef: () => ({ current: null }), useState: (initial) => [typeof initial === "boolean" ? true : initial, () => {}] };
+  new Function("require", "exports", source)((name) => name === "react" ? react : require(name), exports);
+  for (const variant of ["admin-dark", "admin-light"]) {
+    const html = renderToStaticMarkup(exports.default({
+      variant, label: "Search type", value: "name",
+      options: [{ value: "name", label: "Search by Name" }, { value: "number", label: "Search by Player Number" }], onChange: () => {},
+    }));
+    assert.match(html, /aria-label="Search type: Search by Name" aria-haspopup="menu" aria-expanded="true"/);
+    assert.match(html, /role="menu" aria-label="Search type"/);
+    assert.match(html, /role="menuitemradio" aria-checked="true"[^>]*>.*Search by Name/);
+    assert.match(html, /role="menuitemradio" aria-checked="false"[^>]*>.*Search by Player Number/);
+  }
+});
+
 test("sponsor page displays each sponsor once and preserves optional links", () => {
   const sponsors = [
     { id: "s1", name: "Logo Sponsor", sponsor_title: "Title Sponsor", logo_url: "https://example.com/logo.png", website_url: "https://example.com" },

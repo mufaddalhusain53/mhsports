@@ -12,8 +12,8 @@ export default function SiteChrome({ children }: Readonly<{ children: React.Reac
   return (
     <>
       <Navbar brand={isAuctionAdmin ? "auction" : isAdmin ? "admin" : "site"} />
-      {isAuctionAdmin && <Footer />}
       {children}
+      {isAuctionAdmin && <Footer />}
       {!isAdmin && <Footer showAdminLink />}
     </>
   );

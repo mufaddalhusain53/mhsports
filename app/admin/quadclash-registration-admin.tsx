@@ -233,13 +233,13 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
   }
 
   return (
-    <section className="space-y-5 rounded-2xl bg-white p-6 shadow-sm">
+    <section className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <p className="text-sm font-bold uppercase tracking-wider text-orange-500">
-            QuadClash 100
+          <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-700">
+            Registration control
           </p>
-          <h3 className="mt-1 text-xl font-black text-slate-900">
+          <h3 className="mt-2 text-xl font-black tracking-tight text-slate-900 sm:text-2xl">
             Player Registration
           </h3>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
@@ -253,7 +253,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
           onClick={() => void updateRegistrationState(!enabled)}
           disabled={busy || loading}
           aria-pressed={enabled}
-          className={`rounded-xl px-5 py-3 text-sm font-black text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`rounded-xl px-5 py-3 text-sm font-black text-white shadow-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:cursor-not-allowed disabled:opacity-50 ${
             enabled
               ? "bg-red-600 hover:bg-red-700"
               : "bg-emerald-600 hover:bg-emerald-700"
@@ -268,12 +268,13 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
       </div>
 
       <div
-        className={`rounded-xl p-4 text-sm font-bold ${
+        className={`flex items-center gap-2 rounded-xl border px-4 py-3.5 text-sm font-bold ${
           enabled
-            ? "bg-emerald-50 text-emerald-800"
-            : "bg-slate-100 text-slate-700"
+            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+            : "border-slate-200 bg-slate-50 text-slate-700"
         }`}
       >
+        <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${enabled ? "bg-emerald-500" : "bg-slate-400"}`} />
         Form status: {enabled ? "Open to players" : "Closed"}
       </div>
 
@@ -283,9 +284,10 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
         </p>
       )}
 
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 border-t border-slate-100 pt-6 sm:flex-row sm:items-center">
         <div>
-          <h4 className="text-lg font-black text-slate-900">
+          <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-700">Player pool</p>
+          <h4 className="mt-2 text-lg font-black tracking-tight text-slate-900 sm:text-xl">
             Registered players
           </h4>
           <p className="mt-1 text-sm text-slate-500">
@@ -297,7 +299,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
             type="button"
             onClick={() => downloadPlayerExcel(filteredPlayers)}
             disabled={loading || filteredPlayers.length === 0}
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             ↓ Download Excel
           </button>
@@ -308,7 +310,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
               void loadRegistrations();
             }}
             disabled={loading || updatingPlayerId !== null || deletingPlayerId !== null}
-            className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:border-orange-200 hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:opacity-50"
           >
             {loading ? "Loading…" : "Refresh list"}
           </button>
@@ -316,19 +318,19 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl bg-emerald-50 p-4">
-          <p className="text-sm font-semibold text-emerald-800">
+        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 sm:p-5">
+          <p className="text-xs font-extrabold uppercase tracking-wide text-emerald-800">
             Available for auction
           </p>
-          <p className="mt-1 text-2xl font-black text-emerald-900">
+          <p className="mt-2 text-3xl font-black text-emerald-900">
             {availablePlayers}
           </p>
         </div>
-        <div className="rounded-xl bg-slate-100 p-4">
-          <p className="text-sm font-semibold text-slate-700">
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+          <p className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
             Not available for auction
           </p>
-          <p className="mt-1 text-2xl font-black text-slate-900">
+          <p className="mt-2 text-3xl font-black text-slate-900">
             {unavailablePlayers}
           </p>
         </div>
@@ -341,18 +343,18 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
           value={nameSearch}
           onChange={(event) => setNameSearch(event.target.value)}
           placeholder="Enter a player name"
-          className="mt-2 h-11 w-full rounded-xl border border-slate-300 bg-white px-4 font-normal outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
+          className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-4 font-normal text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-100"
         />
       </label>
 
       {loading ? (
-        <p className="py-6 text-center text-sm text-slate-500">
+        <p role="status" className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm font-semibold text-slate-500">
           Loading registrations…
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200">
+        <div role="region" aria-label="Registered players" tabIndex={0} className="overflow-x-auto rounded-xl border border-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">
           <table className="min-w-[1000px] w-full text-left text-sm">
-            <thead className="bg-slate-50 text-slate-600">
+            <thead className="bg-slate-100/80 text-slate-600">
               <tr>
                 {[
                   "#",

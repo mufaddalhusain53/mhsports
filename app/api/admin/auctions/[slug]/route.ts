@@ -30,7 +30,8 @@ type AuctionAction =
   | { action: "presentation"; tournamentLogoUrl: string | null; organizerLogoUrls: string[] }
   | { action: "set_mode"; mode: "trial" | "live"; adminPin?: string }
   | { action: "reset"; adminPin?: string }
-  | { action: "start" | "complete" | "reauction_unsold" }
+  | { action: "start" | "complete" }
+  | { action: "reauction_unsold"; category?: string }
   | { action: "select_player"; playerId: string }
   | { action: "bid"; teamId: string; amount: number }
   | { action: "correct_bid"; teamId: string; amount: number }
@@ -146,6 +147,9 @@ export async function PATCH(request: Request, { params }: Context) {
     return NextResponse.json({ success: true });
   }
   if (action.action === "reauction_unsold") {
+    if (action.category !== undefined && (typeof action.category !== "string" || !action.category.trim() || action.category.length > 80)) {
+      return NextResponse.json({ error: "Choose a valid category for re-auction." }, { status: 400 });
+    }
     const { data: tournamentData, error: tournamentLookupError } = await supabaseAdmin
       .from("auction_tournaments")
       .select("id")
@@ -153,11 +157,19 @@ export async function PATCH(request: Request, { params }: Context) {
       .maybeSingle();
     if (tournamentLookupError) return NextResponse.json({ error: tournamentLookupError.message }, { status: 500 });
     if (!tournamentData) return NextResponse.json({ error: "Auction tournament not found." }, { status: 404 });
-    const { error } = await supabaseAdmin
+    let update = supabaseAdmin
       .from("auction_players")
       .update({ status: "available", sold_team_id: null, sold_price: null, rtm_team_id: null })
       .eq("tournament_id", tournamentData.id)
       .eq("status", "unsold");
+    if (action.category !== undefined) update = update.eq("category", action.category);
+    if (action.category !== undefined) {
+      const { data, error } = await update.select("id");
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (!data?.length) return NextResponse.json({ error: "No unsold players found in the selected category." }, { status: 409 });
+      return NextResponse.json({ success: true, count: data.length });
+    }
+    const { error } = await update;
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ success: true });
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import QuadClashRegistrationAdmin from "./quadclash-registration-admin";
@@ -257,13 +258,27 @@ export default function AdminDashboard({ responses, view, readOnly }: Props) {
           view === "quadclash100-registration" ||
           view === "quadclash100-jersey") && (
           <section className="mt-6 space-y-5">
-            <div className="rounded-2xl bg-white p-6 shadow-sm">
+            {view !== "quadclash100-leaderboard" ? <div className="relative isolate overflow-hidden rounded-2xl bg-[#091629] p-6 text-white shadow-lg shadow-slate-900/10 sm:p-8">
+              <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-20 h-52 w-52 rounded-full bg-orange-500/15 blur-3xl" />
+              <div className="relative flex items-center gap-4 sm:gap-5">
+                <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-white p-2 shadow-lg sm:h-20 sm:w-20">
+                  <Image src="/quadclash100-logo.png" alt="" width={80} height={80} className="h-full w-full object-contain" />
+                </span>
+                <div>
+                  <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-300">QuadClash 100</p>
+                  <h2 className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">{VIEW_TITLES[view].section}</h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-300">{view === "quadclash100-registration"
+                    ? readOnly ? "View registered players and their auction availability." : "Manage registrations and prepare your player pool for auction."
+                    : readOnly ? "View jersey requests and their payment statuses." : "Manage jersey requests and verify payments in one place."}</p>
+                </div>
+              </div>
+            </div> : <div className="rounded-2xl bg-white p-6 shadow-sm">
               <p className="text-sm font-bold uppercase tracking-wider text-orange-500">QuadClash 100</p>
               <h2 className="mt-1 text-2xl font-black text-slate-900">{VIEW_TITLES[view].section}</h2>
               {view === "quadclash100-leaderboard" && (
                 <p className="mt-2 text-sm text-slate-500">Upload Season 1 or Season 2 stats CSVs. A category upload replaces only that season/category.</p>
               )}
-            </div>
+            </div>}
             {view === "quadclash100-leaderboard" && (
               <>
                 <div className="rounded-2xl bg-white p-6 shadow-sm"><h3 className="text-lg font-black text-slate-900">Season Stats CSV Upload</h3><p className="mt-2 text-sm leading-6 text-slate-500">Upload Batting, Bowling, Fielding or MVP leaderboard CSV files. Bulk uploads can be added later; this form supports individual category uploads.</p><form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={async(event)=>{event.preventDefault();const season=(document.getElementById("qc-season") as HTMLSelectElement)?.value??"1";const category=(document.getElementById("qc-category") as HTMLSelectElement)?.value??"batting";const input=document.getElementById("qc-stats-file") as HTMLInputElement|null;const file=input?.files?.[0];const status=document.getElementById("qc-upload-status");if(!file){if(status)status.textContent="Choose a CSV file first.";return;}if(status)status.textContent="Uploading…";try{const body=new FormData();body.set("season",season);body.set("category",category);body.set("file",file);const response=await fetch("/api/quadclash100-stats",{method:"POST",body});const result=await response.json();if(!response.ok)throw new Error(result.error??"Upload failed.");if(status)status.textContent=`Uploaded ${result.fileName} for Season ${result.season} · ${result.category}.`;if(input)input.value="";}catch(error){if(status)status.textContent=error instanceof Error?error.message:"Upload failed.";}}}><label className="text-sm font-bold text-slate-700">Season<select id="qc-season" className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-3"><option value="1">Season 1</option><option value="2">Season 2</option></select></label><label className="text-sm font-bold text-slate-700">Leaderboard type<select id="qc-category" className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-3"><option value="batting">Batting</option><option value="bowling">Bowling</option><option value="fielding">Fielding</option><option value="mvp">MVP</option></select></label><label className="text-sm font-bold text-slate-700 sm:col-span-2">Raw CSV file<input id="qc-stats-file" type="file" accept=".csv,text/csv" className="mt-2 block w-full rounded-xl border border-slate-200 px-3 py-3 text-sm" /></label><div className="sm:col-span-2"><button type="submit" className="rounded-xl bg-slate-900 px-5 py-3 text-sm font-black text-white">Upload Season CSV</button><p id="qc-upload-status" role="status" className="mt-3 break-words text-sm text-slate-600" /></div></form></div>

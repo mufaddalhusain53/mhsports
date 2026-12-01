@@ -1,20 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { INTER_MOHALLA_ENABLED } from "@/lib/tournament-features";
+import { AUCTION_DOMAIN, getAuctionOrigin } from "@/lib/auction/domains";
 
-const exploreLinks = [
-  { href: "/", label: "Home" },
-  { href: "/tournaments", label: "Tournaments" },
-  { href: "/auction", label: "Live Auctions" },
-  { href: "/about", label: "About Mufaddal Husain Sports" },
-];
+const subscribeToOrigin = () => () => {};
+const getPublicOrigin = () => getAuctionOrigin(window.location.hostname, window.location.origin);
+const getServerPublicOrigin = () => `https://${AUCTION_DOMAIN}`;
 
 export default function Navbar({ brand = "site" }: { brand?: "site" | "admin" | "auction" }) {
   const [open, setOpen] = useState(false);
   const [friendshipOpen, setFriendshipOpen] = useState(false);
   const [quadClashOpen, setQuadClashOpen] = useState(false);
+  const auctionOrigin = useSyncExternalStore(subscribeToOrigin, getPublicOrigin, getServerPublicOrigin);
 
   useEffect(() => {
     if (!open) return;
@@ -31,6 +30,12 @@ export default function Navbar({ brand = "site" }: { brand?: "site" | "admin" | 
   }, [open]);
 
   const closeMenu = () => setOpen(false);
+  const exploreLinks = [
+    { href: "/", label: "Home" },
+    { href: "/tournaments", label: "Tournaments" },
+    { href: `${auctionOrigin}/auction`, label: "Live Auctions" },
+    { href: "/about", label: "About Mufaddal Husain Sports" },
+  ];
   const navigationLinks = brand === "site" ? exploreLinks : [...exploreLinks, { href: "/admin", label: "Admin" }];
   const MainSiteLink = brand === "auction" ? "a" : Link;
   const branding = brand === "auction"

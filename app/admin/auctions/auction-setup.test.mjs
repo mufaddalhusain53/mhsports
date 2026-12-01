@@ -14,7 +14,7 @@ const code = ts.transpileModule(readFileSync(new URL("./[slug]/auction-admin-pan
 function renderSetup(status, tab = "players", options = {}) {
   const data = {
     tournament: { id: "test", slug: "test", name: "Test", status, base_price: 0, bid_increment: 100, current_bid: null, min_squad_size: 1, rtm_enabled: options.rtmEnabled, current_player_id: options.player?.id, ...options.tournament },
-    teams: options.teams ?? [], players: options.player ? [options.player] : [], categories: [], sponsors: [],
+    teams: options.teams ?? [], players: options.players ?? (options.player ? [options.player] : []), categories: [], sponsors: [],
   };
   let stateIndex = 0;
   const state = [];
@@ -40,6 +40,7 @@ function renderSetup(status, tab = "players", options = {}) {
     if (name === "@/lib/auction/pricing") return { getAuctionBasePrice: () => 0 };
     if (name === "@/lib/auction/sponsors") return { sortSponsors: (sponsors) => sponsors };
     if (name === "@/lib/supabase/client") return { supabase: {} };
+    if (name === "@/app/auction/ViewerSelect") return { __esModule: true, default: ({ label, value, options }) => React.createElement("select", { "aria-label": label, value, onChange: () => {} }, options.map((option) => React.createElement("option", { key: option.value, value: option.value }, option.label))) };
     if (name.startsWith("@/app/")) return { __esModule: true, default: () => null };
     return require(name);
   }, exports);
@@ -47,6 +48,18 @@ function renderSetup(status, tab = "players", options = {}) {
     stateIndex = 0;
     return exports.default({ slug: "test", view: options.view ?? "setup" });
   };
+  if (options.queueCategory) {
+    const find = (element, predicate) => {
+      if (!React.isValidElement(element)) return undefined;
+      if (predicate(element)) return element;
+      return React.Children.toArray(element.props.children).map((child) => find(child, predicate)).find(Boolean);
+    };
+    const initial = render();
+    find(initial, (element) => element.props.label === "Category filter").props.onChange(options.queueCategory);
+    const staged = render();
+    find(staged, (element) => element.type === "button" && element.props.children === "Apply changes").props.onClick();
+    return [initial, staged, render()].map((element) => renderToStaticMarkup(element));
+  }
   if (options.collapseCheck) {
     const findToggle = (element) => {
       if (!React.isValidElement(element)) return undefined;
@@ -131,11 +144,38 @@ test("live player and bid summary keeps bid controls and sold safeguards", () =>
   assert.doesNotMatch(bidding, /disabled=""[^>]*>✓ Sold<\/button>/);
 });
 
-test("queue keeps both filters together and its actions below them", () => {
+test("queue keeps both filters and re-auction actions together", () => {
   const html = renderSetup("live", "overview", { view: "run" });
-  assert.match(html, /class="mt-2 grid grid-cols-2[^"]*">.*class="sr-only">Selection method.*Category filter/);
-  assert.match(html, /Category filter.*>Applied<\/button>.*>Re-auction unsold .*No available players/);
-  assert.doesNotMatch(html, /Choose who goes on the block|A random available player is selected|Selects the lowest-numbered available player/);
+  assert.match(html, /Selection method.*Category filter.*>Applied<\/button>/);
+  assert.match(html, />Re-auction selected category /);
+  assert.match(html, />Re-auction all unsold /);
+  assert.match(html, /No available players/);
+});
+
+test("completed categories remain selectable and show completion and filtered unsold counts", () => {
+  const players = [
+    { id: "a1", full_name: "Sold A", player_number: 1, category: "A", status: "sold", sold_team_id: "team", sold_price: 10 },
+    { id: "a2", full_name: "Unsold A", player_number: 2, category: "A", status: "unsold" },
+    { id: "b1", full_name: "Unsold B", player_number: 3, category: "B", status: "unsold" },
+    { id: "b2", full_name: "Available B", player_number: 4, category: "B", status: "available" },
+  ];
+  const [initial, staged, applied] = renderSetup("live", "overview", { view: "run", players, queueCategory: "A" });
+  assert.match(initial, /<option value="A">A<\/option>/);
+  assert.doesNotMatch(initial, /All players in the queue are completed/);
+  assert.match(staged, /Apply changes to use the selected category/);
+  assert.match(staged, /<button[^>]*disabled=""[^>]*>Re-auction selected category /);
+  assert.match(applied, /Active: A/);
+  assert.match(applied, /Selected category: A · 1 unsold/);
+  assert.match(applied, /All players in A are completed \(sold or unsold\)/);
+  assert.match(applied, /Re-auction selected category <span[^>]*>1<\/span>/);
+  assert.match(applied, /Re-auction all unsold <span[^>]*>2<\/span>/);
+});
+
+test("the queue does not say completed while its current player is available", () => {
+  const player = { id: "one", full_name: "Player", player_number: 1, category: "A", status: "available" };
+  const html = renderSetup("live", "overview", { view: "run", player });
+  assert.doesNotMatch(html, /All players in the queue are completed/);
+  assert.doesNotMatch(renderSetup("live", "overview", { view: "run" }), /are completed \(sold or unsold\)/);
 });
 
 test("only the current highest-bidding team is highlighted, even when it cannot bid again", () => {

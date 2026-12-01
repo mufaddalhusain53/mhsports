@@ -32,7 +32,7 @@ test("non-auction admin pages use admin branding without the developer credit", 
     assert.equal(renderChrome(path), "<header>admin</header><main>content</main>");
   }
   for (const path of ["/admin/auctions", "/admin/auctions/example/run"]) {
-    assert.equal(renderChrome(path), "<header>auction</header><footer>credit</footer><main>content</main>");
+    assert.equal(renderChrome(path), "<header>auction</header><main>content</main><footer>credit</footer>");
   }
   for (const path of ["/", "/tournaments", "/tournaments/quadclash100/registration"]) {
     assert.equal(renderChrome(path), "<header>site</header><main>content</main><footer>credit and admin link</footer>");
@@ -44,6 +44,7 @@ test("public navigation moves the admin link to the footer", () => {
   const Navbar = compile("./Navbar.tsx", (name) => {
     if (name === "next/link") return { __esModule: true, default: "a" };
     if (name === "@/lib/tournament-features") return { INTER_MOHALLA_ENABLED: false };
+    if (name === "@/lib/auction/domains") return require("../../lib/auction/domains.ts");
     return require(name);
   });
   const Footer = compile("./Footer.tsx", (name) => {
@@ -53,17 +54,34 @@ test("public navigation moves the admin link to the footer", () => {
   });
   const navbar = renderToStaticMarkup(React.createElement(Navbar, { brand: "site" }));
   const footer = renderToStaticMarkup(React.createElement(Footer, { showAdminLink: true }));
-  assert.equal((navbar.match(/href="\/auction"/g) ?? []).length, 1);
+  assert.equal((navbar.match(/href="https:\/\/beyondauctions\.vercel\.app\/auction"/g) ?? []).length, 1);
   assert.match(navbar, />Live Auctions<\/a>/);
   assert.doesNotMatch(navbar, /href="\/admin"/);
   assert.match(footer, /href="\/admin"[^>]*>Admin Login<\/a>/);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(Footer)), /Admin Login/);
 });
 
+test("desktop and mobile Live Auctions links use the appropriate origin", () => {
+  for (const [brand, origin] of [["site", "http://localhost:3000"], ["admin", "http://127.0.0.1:3000"], ["auction", "https://beyondauctions.vercel.app"]]) {
+    let stateIndex = 0;
+    const react = { ...React, useState: () => [stateIndex++ === 0, () => {}], useEffect: () => {}, useSyncExternalStore: () => origin };
+    const Navbar = compile("./Navbar.tsx", (name) => {
+      if (name === "react") return react;
+      if (name === "next/link") return { __esModule: true, default: "a" };
+      if (name === "@/lib/tournament-features") return { INTER_MOHALLA_ENABLED: false };
+      if (name === "@/lib/auction/domains") return require("../../lib/auction/domains.ts");
+      return require(name);
+    });
+    const html = renderToStaticMarkup(React.createElement(Navbar, { brand }));
+    assert.equal(html.split(`href="${origin}/auction"`).length - 1, 2);
+  }
+});
+
 test("navigation selects the corresponding logo and home link for each brand", () => {
   const Navbar = compile("./Navbar.tsx", (name) => {
     if (name === "next/link") return { __esModule: true, default: "a" };
     if (name === "@/lib/tournament-features") return { INTER_MOHALLA_ENABLED: false };
+    if (name === "@/lib/auction/domains") return require("../../lib/auction/domains.ts");
     return require(name);
   });
   for (const [brand, href, logo, label] of [

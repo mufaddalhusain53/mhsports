@@ -6,6 +6,7 @@ import * as XLSX from "xlsx";
 import AuctionImage from "@/app/components/AuctionImage";
 import AuctionResultTag from "@/app/auction/AuctionResultTag";
 import TeamMark from "@/app/auction/TeamMark";
+import ViewerSelect from "@/app/auction/ViewerSelect";
 import { sortSponsors } from "@/lib/auction/sponsors";
 import { getAuctionBasePrice, upsertAuctionCategory } from "@/lib/auction/pricing";
 import { AUCTION_DOMAIN, getAuctionOrigin } from "@/lib/auction/domains";
@@ -245,7 +246,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
     }
     return { counts, countsByCategory };
   }, [data?.players]);
-  const playerCategories = useMemo(() => Array.from(new Set(availablePlayers.map((player) => player.category))).sort(), [availablePlayers]);
+  const playerCategories = useMemo(() => Array.from(new Set((data?.players ?? []).map((player) => player.category))).sort(), [data?.players]);
   const currentPlayer = data?.players.find((player) => player.id === data.tournament.current_player_id);
   const currentCategory = data?.categories.find((category) => category.id === currentPlayer?.category_id);
   const currentTeam = data?.teams.find((team) => team.id === data.tournament.current_bid_team_id);
@@ -257,6 +258,9 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
     [soldCountsByTeam]
   );
   const unsoldPlayers = useMemo(() => (data?.players ?? []).filter((player) => player.status === "unsold").length, [data?.players]);
+  const queuePlayers = useMemo(() => (data?.players ?? []).filter((player) => !appliedSelectionCategory || player.category === appliedSelectionCategory), [data?.players, appliedSelectionCategory]);
+  const queueUnsoldPlayers = queuePlayers.filter((player) => player.status === "unsold").length;
+  const queueCompleted = queuePlayers.length > 0 && queuePlayers.every((player) => player.status === "sold" || player.status === "unsold");
   const canSelectNextPlayer = useMemo(() => {
     const pool = availablePlayers.filter((player) => player.id !== currentPlayer?.id);
     const candidates = appliedSelectionCategory ? pool.filter((player) => player.category === appliedSelectionCategory) : pool;
@@ -766,10 +770,10 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
     setMessage("Player queue settings applied.");
   }
 
-  async function reauctionUnsoldPlayers() {
-    const succeeded = await action({ action: "reauction_unsold" });
+  async function reauctionUnsoldPlayers(category?: string) {
+    const succeeded = await action(category !== undefined ? { action: "reauction_unsold", category } : { action: "reauction_unsold" });
     if (succeeded) {
-      setMessage("All unsold players are available again.");
+      setMessage(category ? `Unsold players in ${category} are available again.` : "All unsold players are available again.");
     }
   }
 
@@ -1175,24 +1179,42 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
             </div>
           </div>
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[["Available", availablePlayers.length, "text-sky-300"], ["Sold", soldPlayers, "text-emerald-300"], ["Unsold", unsoldPlayers, "text-rose-300"], ["Teams", data.teams.length, "text-orange-300"]].map(([label, count, color]) => <div key={label} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3"><p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</p><p className={`mt-1 text-2xl font-black ${color}`}>{count}</p></div>)}
+            {[
+              { label: "Available", count: availablePlayers.length, color: "text-sky-300", dot: "bg-sky-400", detail: "Ready to call" },
+              { label: "Sold", count: soldPlayers, color: "text-emerald-300", dot: "bg-emerald-400", detail: "Assigned to teams" },
+              { label: "Unsold", count: unsoldPlayers, color: "text-rose-300", dot: "bg-rose-400", detail: "Awaiting re-auction" },
+              { label: "Teams", count: data.teams.length, color: "text-orange-300", dot: "bg-orange-400", detail: "Registered teams" },
+            ].map(({ label, count, color, dot, detail }) => <div key={label} className="rounded-2xl border border-white/10 bg-slate-950/30 px-4 py-4 shadow-sm sm:px-5">
+              <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-300"><span aria-hidden="true" className={`h-2 w-2 rounded-full ${dot}`} />{label}</p>
+              <p className={`mt-2 text-3xl font-black tabular-nums tracking-tight ${color}`}>{count}</p>
+              <p className="mt-1 text-xs text-slate-400">{detail}</p>
+            </div>)}
           </div>
 
           {data.tournament.status === "live" && (
             <>
-              <div className="mt-5 rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-5">
-                <div>
-                  <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-300">Player queue</p>
+              <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-4 shadow-lg shadow-black/10 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+                  <div><p className="text-[11px] font-black uppercase tracking-[0.2em] text-orange-300">Auction controls</p><h3 className="mt-1 text-lg font-black tracking-tight text-white">Player queue</h3><p className="mt-1 text-sm text-slate-400">Choose how players are called and manage unsold players.</p></div>
+                  <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-orange-300/20 bg-orange-400/10 px-3 py-1.5 text-xs font-bold text-orange-200"><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-300" /><span className="break-words">Active: {appliedSelectionCategory || "All categories"}</span></span>
                 </div>
-                <div className="mt-2 grid grid-cols-2 items-end gap-2 sm:gap-3">
-                  <label className="min-w-0 text-xs font-bold text-slate-300"><span className="sr-only">Selection method</span><select value={selectionMode} onChange={(event) => setSelectionMode(event.target.value)} className="mt-1 h-11 w-full min-w-0 rounded-xl border border-white/15 bg-slate-950 px-2 text-xs font-normal text-white outline-none focus:border-orange-500 sm:px-3 sm:text-sm"><option value="random">Random player</option><option value="sequence">Player number order</option></select></label>
-                  <label className="min-w-0 text-xs font-bold text-slate-300">Category filter<select value={selectionCategory} onChange={(event) => setSelectionCategory(event.target.value)} className="mt-1 h-11 w-full min-w-0 rounded-xl border border-white/15 bg-slate-950 px-2 text-xs font-normal text-white outline-none focus:border-orange-500 sm:px-3 sm:text-sm"><option value="">All categories</option>{playerCategories.map((category) => <option key={category}>{category}</option>)}</select></label>
+                <div className="mt-5 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                  <div className="min-w-0"><p className="mb-2 text-xs font-bold text-slate-300">Selection method</p><ViewerSelect variant="admin-dark" label="Selection method" value={selectionMode} options={[{ value: "random", label: "Random player" }, { value: "sequence", label: "Player number order" }]} onChange={setSelectionMode} /></div>
+                  <div className="min-w-0"><p className="mb-2 text-xs font-bold text-slate-300">Category filter</p><ViewerSelect variant="admin-dark" label="Category filter" value={selectionCategory} options={[{ value: "", label: "All categories" }, ...playerCategories.map((category) => ({ value: category, label: category }))]} onChange={setSelectionCategory} /></div>
+                  <button type="button" className={`min-h-11 rounded-xl border px-5 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed ${queueSettingsDirty ? "border-orange-400 bg-orange-400 text-slate-950 hover:bg-orange-300 disabled:opacity-60" : "border-white/10 bg-white/5 text-slate-400"}`} disabled={busy || !queueSettingsDirty} onClick={applyQueueSettings}>{queueSettingsDirty ? "Apply changes" : "Applied"}</button>
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <button type="button" className={`min-h-11 rounded-xl border px-4 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${queueSettingsDirty ? "border-orange-300 bg-orange-400/10 text-orange-200 hover:bg-orange-400/20" : "border-white/10 bg-white/5 text-slate-400"}`} disabled={busy || !queueSettingsDirty} onClick={applyQueueSettings}>{queueSettingsDirty ? "Apply changes" : "Applied"}</button>
-                  <button type="button" className="rounded-xl border border-orange-300/30 bg-orange-400/10 px-4 py-2.5 text-sm font-bold text-orange-200 transition hover:bg-orange-400/20 disabled:cursor-not-allowed disabled:opacity-40" disabled={busy || unsoldPlayers === 0} onClick={() => void reauctionUnsoldPlayers()}>Re-auction unsold <span className="ml-1 rounded-full bg-orange-300/20 px-2 py-0.5 text-xs">{unsoldPlayers}</span></button>
-                  {!currentPlayer && (availablePlayers.length === 0 ? <span className="rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold text-slate-300">No available players</span> : <button type="button" className={`${buttonClass} min-h-11 rounded-xl px-5`} disabled={busy || pendingBids > 0 || queueSettingsDirty || !canSelectNextPlayer} onClick={() => void selectPlayer()}>Select 1st Player<span className="ml-2" aria-hidden="true">→</span></button>)}
+                <p className="mt-3 text-xs leading-5 text-slate-400">{queueSettingsDirty ? "Apply changes to use the selected category for the queue and re-auction." : appliedSelectionCategory ? `Selected category: ${appliedSelectionCategory} · ${queueUnsoldPlayers} unsold` : "Select and apply a category to re-auction only its unsold players."}</p>
+                <div className="mt-4 flex flex-col gap-3 rounded-xl border border-white/10 bg-slate-950/30 p-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div><p className="text-sm font-bold text-white">Unsold players</p><p className="mt-1 text-xs text-slate-400">Return unsold players to the available queue.</p></div>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="min-h-11 rounded-xl border border-orange-300/30 bg-orange-400/10 px-4 py-2.5 text-sm font-bold text-orange-200 transition hover:bg-orange-400/20 disabled:cursor-not-allowed disabled:opacity-60" disabled={busy || queueSettingsDirty || !appliedSelectionCategory || queueUnsoldPlayers === 0} onClick={() => void reauctionUnsoldPlayers(appliedSelectionCategory)}>Re-auction selected category <span className="ml-1 rounded-full bg-orange-300/20 px-2 py-0.5 text-xs">{appliedSelectionCategory ? queueUnsoldPlayers : 0}</span></button>
+                    <button type="button" className="min-h-11 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-bold text-slate-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60" disabled={busy || unsoldPlayers === 0} onClick={() => void reauctionUnsoldPlayers()}>Re-auction all unsold <span className="ml-1 rounded-full bg-white/10 px-2 py-0.5 text-xs">{unsoldPlayers}</span></button>
+                  </div>
                 </div>
+                {!currentPlayer && <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {availablePlayers.length === 0 ? <span className="rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold text-slate-300">No available players</span> : <button type="button" className={`${buttonClass} min-h-11 rounded-xl px-5`} disabled={busy || pendingBids > 0 || queueSettingsDirty || !canSelectNextPlayer} onClick={() => void selectPlayer()}>Select 1st Player<span className="ml-2" aria-hidden="true">→</span></button>}
+                </div>}
+                {queueCompleted && <p role="status" className="mt-3 flex items-start gap-3 rounded-xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm font-bold text-emerald-200"><span aria-hidden="true" className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-400/20">✓</span><span>All players {appliedSelectionCategory ? `in ${appliedSelectionCategory}` : "in the queue"} are completed (sold or unsold).</span></p>}
               </div>
               <div className="mt-5 rounded-2xl border border-white/10 bg-slate-950/60 p-4 sm:p-5">
                 <div className="mb-4 flex items-center justify-between gap-3">
@@ -1254,37 +1276,35 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
           )}
         </section>}
 
-        {view === "run" && <section className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center">
-            <div><h2 className="font-black text-slate-900">Player pool status</h2>{data.tournament.status !== "setup" && <p className="mt-1 text-xs text-slate-500">Player imports are available before the auction starts.</p>}</div>
+        {view === "run" && <section className="mt-7 overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-xl shadow-slate-900/5">
+          <div className="flex flex-col justify-between gap-4 bg-gradient-to-r from-slate-950 to-slate-800 px-5 py-5 text-white sm:flex-row sm:items-center sm:px-7">
+            <div><p className="text-[11px] font-black uppercase tracking-[0.2em] text-orange-300">Auction roster</p><h2 className="mt-1 text-xl font-black tracking-tight">Player pool status</h2><p className="mt-1 text-sm text-slate-300">{data.tournament.status !== "setup" ? "Player imports are available before the auction starts." : "Search and manage players in the auction."}</p></div>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" aria-expanded={playerPoolExpanded} aria-controls="player-pool-content" onClick={() => setPlayerPoolExpanded((expanded) => !expanded)} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">{playerPoolExpanded ? "Hide player pool" : "Show player pool"} <span aria-hidden="true">{playerPoolExpanded ? "−" : "+"}</span></button>
+              <button type="button" aria-expanded={playerPoolExpanded} aria-controls="player-pool-content" onClick={() => setPlayerPoolExpanded((expanded) => !expanded)} className="min-h-11 rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300">{playerPoolExpanded ? "Hide player pool" : "Show player pool"} <span aria-hidden="true">{playerPoolExpanded ? "−" : "+"}</span></button>
               <label className={`inline-flex cursor-pointer items-center ${buttonClass} ${busy || data.tournament.status !== "setup" ? "cursor-not-allowed opacity-50" : ""}`}>{busy ? "Working…" : "Upload player list (Excel)"}<input type="file" accept=".xlsx,.xls" disabled={busy || data.tournament.status !== "setup"} className="sr-only" onChange={(event) => void importPlayers(event)} /></label>
             </div>
           </div>
           <div id="player-pool-content" hidden={!playerPoolExpanded}>
-          <div className="border-b border-slate-200 bg-slate-50 p-3">
+          <div className="border-b border-slate-200 bg-slate-50/80 px-5 py-4 sm:px-7">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-                <label className="text-xs font-bold uppercase tracking-wide text-slate-600">Filter</label>
-                <select value={playerPoolSearchMode} onChange={(event) => setPlayerPoolSearchMode(event.target.value as "name" | "number")} className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700">
-                  <option value="name">Search by Name</option>
-                  <option value="number">Search by Player Number</option>
-                </select>
+                <span className="mr-1 text-xs font-black uppercase tracking-wider text-slate-500">Filter</span>
+                <div className="sm:w-56"><ViewerSelect variant="admin-light" label="Player search type" value={playerPoolSearchMode} options={[{ value: "name", label: "Search by Name" }, { value: "number", label: "Search by Player Number" }]} onChange={setPlayerPoolSearchMode} /></div>
                 <input
                   value={playerPoolFilter}
                   onChange={(event) => setPlayerPoolFilter(event.target.value)}
+                  aria-label={playerPoolSearchMode === "name" ? "Search player name" : "Search player number"}
                   placeholder={playerPoolSearchMode === "name" ? "Search player name…" : "Search player number…"}
-                  className="h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-orange-500"
+                  className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
                 />
               </div>
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{filteredPlayerPool.length} results</p>
+              <p className="w-fit rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-black uppercase tracking-wide text-slate-500">{filteredPlayerPool.length} results</p>
             </div>
           </div>
           <div className="max-h-[480px] overflow-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="sticky top-0 bg-slate-100 text-xs uppercase text-slate-600"><tr><th className="p-3">#</th><th className="p-3">Player</th><th className="p-3">Category</th><th className="p-3">Status</th><th className="p-3">Team</th><th className="p-3">Sold for</th><th className="p-3">Actions</th></tr></thead>
-              <tbody>{filteredPlayerPool.map((player) => <tr key={player.id} className={`border-t border-slate-100 ${currentPlayer?.id === player.id ? "bg-orange-50" : ""}`}><td className="p-3 font-bold">{player.player_number}</td><td className="p-3 font-semibold">{player.full_name}</td><td className="p-3">{player.category}</td><td className="p-3 capitalize">{player.status}</td><td className="p-3">{data.teams.find((team) => team.id === player.sold_team_id)?.name ?? "—"}</td><td className="p-3">{player.sold_price ?? "—"}</td><td className="flex gap-2 p-3"><button type="button" disabled={busy || data.tournament.status !== "live" || currentPlayer?.id === player.id} onClick={() => void selectPlayerFromTable(player)} className="rounded-lg border border-orange-200 px-2 py-1 text-xs font-bold text-orange-800 disabled:opacity-50">{currentPlayer?.id === player.id ? "On block" : player.status === "available" ? "Call player" : "Re-auction"}</button><button type="button" disabled={busy} onClick={() => setEditingPlayer({ id: player.id, player_number: player.player_number, full_name: player.full_name, category: player.category, role: player.role, batting_style: player.batting_style, bowling_style: player.bowling_style, previous_team: player.previous_team, photo_url: player.photo_url })} className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold disabled:opacity-50">Edit</button></td></tr>)}</tbody>
+              <thead className="sticky top-0 z-10 bg-slate-100 text-[11px] font-black uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-3">#</th><th className="px-4 py-3">Player</th><th className="px-4 py-3">Category</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Team</th><th className="px-4 py-3">Sold for</th><th className="px-4 py-3">Actions</th></tr></thead>
+              <tbody>{filteredPlayerPool.map((player) => <tr key={player.id} className={`border-t border-slate-100 transition ${currentPlayer?.id === player.id ? "bg-orange-50" : "hover:bg-slate-50/80"}`}><td className="px-5 py-4 font-bold text-slate-400">{player.player_number}</td><td className="px-4 py-4 font-bold text-slate-900">{player.full_name}</td><td className="px-4 py-4"><span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">{player.category}</span></td><td className="px-4 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold capitalize ${player.status === "sold" ? "bg-emerald-50 text-emerald-700" : player.status === "unsold" ? "bg-rose-50 text-rose-700" : "bg-sky-50 text-sky-700"}`}>{player.status}</span></td><td className="px-4 py-4 text-slate-600">{data.teams.find((team) => team.id === player.sold_team_id)?.name ?? "—"}</td><td className="px-4 py-4 font-bold tabular-nums text-slate-700">{player.sold_price ?? "—"}</td><td className="px-4 py-4"><div className="flex gap-2"><button type="button" disabled={busy || data.tournament.status !== "live" || currentPlayer?.id === player.id} onClick={() => void selectPlayerFromTable(player)} className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50">{currentPlayer?.id === player.id ? "On block" : player.status === "available" ? "Call player" : "Re-auction"}</button><button type="button" disabled={busy} onClick={() => setEditingPlayer({ id: player.id, player_number: player.player_number, full_name: player.full_name, category: player.category, role: player.role, batting_style: player.batting_style, bowling_style: player.bowling_style, previous_team: player.previous_team, photo_url: player.photo_url })} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50">Edit</button></div></td></tr>)}</tbody>
             </table>
           </div>
           </div>
