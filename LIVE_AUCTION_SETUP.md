@@ -14,6 +14,7 @@ Run these migrations in order in the Supabase SQL Editor:
 8. Apply `supabase/migrations/202611270003_projector_player_fields.sql` before deploying projector profile field settings.
 9. Apply `supabase/migrations/202611270004_projector_theme.sql` before deploying projector theme settings.
 10. Apply `supabase/migrations/202611280001_viewer_squad_view.sql` before deploying viewer squad view settings, and `supabase/migrations/202611280002_player_category_visibility.sql` before deploying category visibility settings.
+11. Apply `supabase/migrations/202612020002_auction_player_contacts.sql` before deploying player imports with private WhatsApp contacts and consent.
 
 Together, they create the auction tables, category-specific opening prices and per-team minimum/maximum player limits, read-only public policies, atomic bid/sale functions, the public image bucket, Realtime publication entries, tournament background and presentation-logo settings, live-console operations for skipping and re-auctioning players, persistent current-player sold/unsold results, and an index for per-bid team roster validation. Existing player categories are backfilled with the tournament's current base price and maximum squad size.
 
@@ -21,11 +22,21 @@ The app uses the existing Supabase URL and server-side `SUPABASE_SECRET_KEY` con
 
 On Vercel, the tournament admin and public auction API functions are configured in `vercel.json` to run in Tokyo (`hnd1`), close to the linked Supabase database in `ap-northeast-1`. If the database moves, update those function regions and redeploy. Verify the deployed `x-vercel-id` and bid latency after deployment.
 
+## WhatsApp sale messages
+
+Set only the server-only `WHATSAPP_ACCESS_TOKEN` environment variable locally and in Vercel; never use `NEXT_PUBLIC_` or commit tokens. Restart the local server or redeploy after changing it. The sender's **Phone Number ID** (from Meta's API Setup, not the phone number itself) and the **template name** are entered per tournament in Overview > WhatsApp notifications, not in the environment. The template must exist on that sender and have no variables (Meta's `hello_world` exists only on the test sender; a live sender can use `3p_direct_integration_test_template`). The template language is `en_US`. There is no manual connection test.
+
+Apply `supabase/migrations/202612020001_whatsapp_sale_test.sql`, `202612020002_auction_player_contacts.sql`, `202612020003_whatsapp_test_contact_status.sql`, `202612020004_auction_whatsapp_setting.sql` and `202612020005_auction_whatsapp_sender_settings.sql` to the intended database. In each tournament's Overview, fill in the Phone Number ID and template name, choose **WhatsApp Notification Enable?** Yes or No, and save. Enabling requires both fields. New tournaments default to No. Using a test sender, only verified recipients added in API Setup receive messages; a real sender can incur charges.
+
+When enabled, a committed sold result in Live mode for that tournament schedules the template to the sold player's privately imported WhatsApp number, only when their recorded consent is Yes. It contains no auction details. **While enabled, any consenting player's imported number may receive the message**, so only enable it with a verified list. Unsold and Trial Mode results do not send. Re-sales send again. RTM changes do not send a correction. Setting No prevents new messages from being scheduled; queued messages recheck the setting before sending, but an in-progress request cannot be recalled. The player lists show each player's latest result (with a Refresh WhatsApp status button and a status filter in the Run view). Accepted means Meta accepted the request, not that it was delivered. Rejected means Meta rejected the request. No consent or no number means nothing was sent; contact error means the private contact lookup failed; settings error means the Phone Number ID or template name is missing or invalid. Pending, sending and uncertain records need review. There are no automatic retries or delivery webhooks.
+
+The approved auction-result template, delivery-status tracking, and automatic player sale and RTM correction notifications are not yet integrated. Changing the access token alone does not switch the test to the auction-result template.
+
 ## Admin workflow
 
 1. Sign in at `/admin` and open **Live Auctions → Auction Hosting**.
 2. Create a tournament. The generated slug is the public URL, for example `/auction/quadclash-season-2`.
-3. Use the **Overview** tab to set the optional auction date, whether RTM is shown to viewers, the viewer squad view, the projector theme, and which player detail fields are displayed on the projector and viewer pages. Category visibility defaults to on and can be changed alongside the other player detail fields. When enabled, assigned categories are displayed even if there is only one; blank and “None” categories are hidden. Theme 1 is the existing layout; Theme 2 is a spotlight layout. Turning RTM off hides its counts and result labels on viewer pages and the RTM action in the auction console; it does not change auction rules or team RTM counts. Before the auction starts, the viewer page displays “Auction scheduled for [date]”. Configure each team's starting points, player base price, bid increment, and squad-size limits in **Categories & Rules**.
+3. Use the **Overview** tab's collapsed **Tournament settings**, **Auction Look & Feel**, and **WhatsApp notifications** sections to manage the auction date, RTM visibility, viewer squad view, projector theme, player detail fields, and notification settings. Category visibility defaults to on and can be changed alongside the other player detail fields. When enabled, assigned categories are displayed even if there is only one; blank and “None” categories are hidden. Theme 1 is the existing layout; Theme 2 is a spotlight layout. Turning RTM off hides its counts and result labels on viewer pages and the RTM action in the auction console; it does not change auction rules or team RTM counts. Before the auction starts, the viewer page displays “Auction scheduled for [date]”. Configure each team's starting points, player base price, bid increment, and squad-size limits in **Categories & Rules**.
 4. Add at least two teams and import player data whose Category values match the configured category names before starting the auction.
 5. Optionally add sponsors and upload team/sponsor logos.
 6. Use **Branding** to optionally set a background and configure the projector's tournament logo and organizer-logo rotation.
@@ -39,13 +50,16 @@ Category rules remain editable after the auction starts. Changes apply to subseq
 
 In **Auction Setup → Players**, download the Excel template and upload the completed workbook while the auction is in setup.
 
-Import `.xlsx` or `.xls` with one player per row in the first worksheet. `Name` (or `First Name` and `Last Name`) is required. `Category` is required and must match a category configured for the tournament; if absent, `Role` is used as the category. Player number can be omitted; the row number is used. Optional recognized columns include `Role`, `Batting Style`, `Bowling Style`, `Previous Team`, and `Photo URL`. Other registration columns, including mobile number and ITS ID, are not stored in the public auction player pool.
+Import `.xlsx` or `.xls` with one player per row in the first worksheet. `Name` (or `First Name` and `Last Name`) is required. `Category` is required and must match a category configured for the tournament; if absent, `Role` is used as the category. Player number can be omitted; the row number is used. Optional recognized columns include `Role`, `Batting Style`, `Bowling Style`, `Previous Team`, and `Photo URL`.
 
-Player number is the matching key within a tournament. Uploading a number that already exists updates that player's details, including category, from the workbook; new numbers are added. Uploads are available only while the tournament is in setup.
+The optional `WhatsappNumber` column must be text in international format, including `+` and the country code. `PlayerConsent` accepts Yes or No (also true/false or 1/0); a blank means consent is not recorded. Record Yes only for actual permission to receive Beyond Auctions sale notifications. These two fields are stored separately in a service-role-only table, not in public player records, APIs, or Realtime. They do not enable automatic player messages. Other registration columns, such as ITS ID, are not imported.
+
+Player number is the matching key within a tournament. Uploading a number that already exists updates that player's details, including category, from the workbook; new numbers are added. On re-import, a blank `WhatsappNumber` or `PlayerConsent` cell clears that saved value; if a column is entirely absent, its existing values are preserved. Uploads are available only while the tournament is in setup.
 
 ## Public pages
 
 - `/auction` lists auctions that have started.
+- `/auction/privacy` and `/auction/datadeletion` contain the Beyond Auctions privacy policy and manual deletion-request instructions. The `privacy` and `datadeletion` tournament slugs are reserved.
 - `/auction/{tournament-slug}` shows the live overview.
 - `/auction/{tournament-slug}/summary` shows team budgets and points.
 - `/auction/{tournament-slug}/players` filters the player list by status and category.

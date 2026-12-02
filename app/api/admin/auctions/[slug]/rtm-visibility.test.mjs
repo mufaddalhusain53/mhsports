@@ -31,6 +31,7 @@ function createHandler({ authenticated = true, updateError = null, updated = tru
     "@/lib/auction/projector-theme": themeExports,
     "@/lib/auction/color-theme": colorThemeExports,
     "@/lib/auction/viewer-squad-view": squadViewExports,
+    "@/lib/whatsapp/sale-test": { saleTestConfig: () => ({ enabled: false }) },
     "@/lib/supabase/admin": {
       supabaseAdmin: {
         from: (table) => {
@@ -81,6 +82,7 @@ function createReauctionHandler({ authenticated = true, updateError = null } = {
     "@/lib/auction/projector-theme": themeExports,
     "@/lib/auction/color-theme": colorThemeExports,
     "@/lib/auction/viewer-squad-view": squadViewExports,
+    "@/lib/whatsapp/sale-test": { saleTestConfig: () => ({ enabled: false }) },
     "@/lib/supabase/admin": {
       supabaseAdmin: {
         from(table) {
@@ -162,6 +164,28 @@ test("RTM visibility can be enabled and disabled for the tournament", async () =
     assert.equal(update.column, "id");
     assert.equal(update.id, "tournament-1");
   }
+});
+
+test("WhatsApp notifications are saved per tournament with their sender settings", async () => {
+  const api = createHandler();
+  const send = (body) => api.PATCH(new Request("http://localhost", { method: "PATCH", body: JSON.stringify({ action: "whatsapp_notifications", ...body }) }), context);
+  const response = await send({ enabled: true, phoneNumberId: " 123 ", templateName: "hello_world" });
+  assert.equal(response.status, 200);
+  const { values, id } = api.updates.at(-1);
+  assert.equal(values.whatsapp_notifications_enabled, true);
+  assert.equal(values.whatsapp_phone_number_id, "123");
+  assert.equal(values.whatsapp_template_name, "hello_world");
+  assert.equal(id, "tournament-1");
+  assert.equal((await send({ enabled: false })).status, 200);
+  assert.equal(api.updates.at(-1).values.whatsapp_phone_number_id, null);
+  const count = api.updates.length;
+  for (const body of [
+    { enabled: "yes" },
+    { enabled: true },
+    { enabled: false, phoneNumberId: "abc" },
+    { enabled: false, templateName: "Bad Name" },
+  ]) assert.equal((await send(body)).status, 400);
+  assert.equal(api.updates.length, count);
 });
 
 test("RTM visibility rejects invalid values and unauthenticated requests", async () => {

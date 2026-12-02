@@ -109,6 +109,10 @@ export default function AuctionsPage() {
         })}
       </div>}
       <p className="mt-10 text-center text-xs font-medium text-slate-400">Powered by <span className="font-bold text-slate-500">Beyond Auctions</span></p>
+      <nav aria-label="Privacy links" className="mt-3 flex justify-center gap-5 text-xs font-semibold text-slate-500">
+        <Link href="/auction/privacy" className="hover:text-orange-700">Privacy policy</Link>
+        <Link href="/auction/datadeletion" className="hover:text-orange-700">Data deletion</Link>
+      </nav>
     </section>
   </main>;
 }

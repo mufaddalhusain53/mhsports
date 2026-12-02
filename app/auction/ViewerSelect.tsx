@@ -2,13 +2,14 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-export default function ViewerSelect<T extends string>({ label, value, options, onChange, compactLabel, variant = "viewer" }: {
+export default function ViewerSelect<T extends string>({ label, value, options, onChange, compactLabel, variant = "viewer", alwaysBelow = false }: {
   label: string;
   value: T;
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
   compactLabel?: string;
   variant?: "viewer" | "admin-dark" | "admin-light";
+  alwaysBelow?: boolean;
 }) {
   const menuId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -31,11 +32,11 @@ export default function ViewerSelect<T extends string>({ label, value, options, 
     const bounds = triggerRef.current?.getBoundingClientRect();
     if (!bounds) return;
     const below = window.innerHeight - bounds.bottom - 82;
-    const above = below < 120 && bounds.top > below;
+    const above = !alwaysBelow && below < 120 && bounds.top > below;
     setPlacement({
       left: bounds.right < 176,
       above,
-      maxHeight: Math.min(240, Math.max(60, (above ? bounds.top : below) - 8)),
+      maxHeight: alwaysBelow ? 240 : Math.min(240, Math.max(60, (above ? bounds.top : below) - 8)),
     });
     setOpen(true);
   }

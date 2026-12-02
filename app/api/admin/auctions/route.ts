@@ -46,6 +46,9 @@ export async function POST(request: Request) {
   if (!name || name.length > 120 || !slug) {
     return NextResponse.json({ error: "Enter a tournament name and a valid URL slug." }, { status: 400 });
   }
+  if (slug === "privacy" || slug === "datadeletion") {
+    return NextResponse.json({ error: "That tournament URL is reserved. Choose another slug." }, { status: 400 });
+  }
   const { data, error } = await supabaseAdmin
     .from("auction_tournaments")
     .insert({ name, slug })

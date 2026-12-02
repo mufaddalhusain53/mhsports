@@ -26,7 +26,7 @@ type Sponsor = { id: string; name: string; sponsor_title: string | null; logo_ur
 type AuctionCategory = { id: string; name: string; base_price: number; min_players: number; max_players: number };
 type IncrementRule = { from: number; increment: number };
 type Tournament = {
-  id: string; slug: string; name: string; status: string; auction_mode: "trial" | "live"; scheduled_date: string | null; rtm_enabled: boolean; points_per_team: number; base_price: number;
+  id: string; slug: string; name: string; status: string; auction_mode: "trial" | "live"; scheduled_date: string | null; rtm_enabled: boolean; whatsapp_notifications_enabled: boolean; whatsapp_phone_number_id: string | null; whatsapp_template_name: string | null; points_per_team: number; base_price: number;
   bid_increment: number; bid_increment_rules: IncrementRule[]; min_squad_size: number; max_squad_size: number; current_player_id: string | null;
   current_bid: number | null; current_bid_team_id: string | null; background_url: string | null;
   tournament_logo_url: string | null; organizer_logo_urls: string[]; projector_player_fields: ProjectorPlayerField[]; show_player_category: boolean; projector_theme: ProjectorTheme; color_theme: AuctionColorTheme; viewer_squad_view: ViewerSquadView;
@@ -37,9 +37,42 @@ type TeamFormData = Pick<Team, "id" | "name" | "logo_url" | "rtm_count">;
 type SponsorFormData = Sponsor;
 type CategoryFormData = { id: string; name: string; basePrice: string; minPlayers: string; maxPlayers: string };
 type SetupTab = "overview" | "rules" | "teams" | "players" | "branding" | "sponsors";
+const setupTabs: { id: SetupTab; label: string; description: string }[] = [
+  { id: "overview", label: "Overview", description: "Tournament snapshot" },
+  { id: "rules", label: "Categories & Rules", description: "Prices and limits" },
+  { id: "teams", label: "Teams", description: "Manage franchises" },
+  { id: "players", label: "Players", description: "Import and edit" },
+  { id: "branding", label: "Branding", description: "Logos and imagery" },
+  { id: "sponsors", label: "Sponsors", description: "Partners and order" },
+];
+type SaleTestOutcome = "pending" | "sending" | "accepted" | "rejected" | "uncertain" | "no_consent" | "no_number" | "contact_error" | "disabled" | "settings_error";
+type SaleTestStatus = {
+  enabled: boolean; configurationError: string | null;
+  tests: { id: string; player_id: string; status: SaleTestOutcome; created_at: string }[];
+};
+const whatsappStatusStyles: Record<SaleTestOutcome, { label: string; className: string }> = {
+  accepted: { label: "Accepted by Meta", className: "bg-emerald-50 text-emerald-700" },
+  rejected: { label: "Rejected", className: "bg-rose-50 text-rose-700" },
+  uncertain: { label: "Check WhatsApp", className: "bg-amber-50 text-amber-800" },
+  pending: { label: "Queued", className: "bg-sky-50 text-sky-700" },
+  sending: { label: "Sending…", className: "bg-sky-50 text-sky-700" },
+  no_consent: { label: "No consent", className: "bg-slate-100 text-slate-600" },
+  no_number: { label: "No number", className: "bg-slate-100 text-slate-600" },
+  contact_error: { label: "Contact error", className: "bg-rose-50 text-rose-700" },
+  disabled: { label: "Disabled", className: "bg-slate-100 text-slate-600" },
+  settings_error: { label: "Settings error", className: "bg-rose-50 text-rose-700" },
+};
+
+function WhatsappStatusBadge({ status }: { status?: SaleTestOutcome }) {
+  const style = status && whatsappStatusStyles[status];
+  if (!style) return <span aria-label="No WhatsApp message recorded" className="text-slate-400">—</span>;
+  return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${style.className}`}>{style.label}</span>;
+}
 
 const inputClass = "mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20";
 const buttonClass = "rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-extrabold text-white transition hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:cursor-not-allowed disabled:opacity-50";
+const overviewInputClass = "mt-2 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-900 outline-none transition focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/20";
+const overviewButtonClass = "min-h-11 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:cursor-not-allowed disabled:opacity-50";
 const subscribeToOrigin = () => () => {};
 const getPublicOrigin = () => getAuctionOrigin(window.location.hostname, window.location.origin);
 const getServerPublicOrigin = () => `https://${AUCTION_DOMAIN}`;
@@ -50,6 +83,40 @@ function ClipboardIcon() {
     <rect x="8" y="2" width="8" height="6" rx="2" />
     <path d="M8 12h8M8 16h8" />
   </svg>;
+}
+
+function SetupTabIcon({ tab }: { tab: SetupTab }) {
+  const paths: Record<SetupTab, React.ReactNode> = {
+    overview: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
+    rules: <><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="2" fill="currentColor" stroke="none" /><circle cx="15" cy="17" r="2" fill="currentColor" stroke="none" /></>,
+    teams: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 5v1" /></>,
+    players: <><rect x="4" y="3" width="16" height="18" rx="2" /><circle cx="12" cy="9" r="2.5" /><path d="M8 17a4 4 0 0 1 8 0" /></>,
+    branding: <><circle cx="12" cy="12" r="9" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M8 8l2 2M14 14l2 2" /></>,
+    sponsors: <><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z" /></>,
+  };
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">{paths[tab]}</svg>;
+}
+
+function OverviewSection({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+  return <details className="group overflow-hidden rounded-[22px] border border-slate-200/80 bg-white shadow-[0_8px_30px_-20px_rgba(15,23,42,0.2)] transition hover:border-orange-200 hover:shadow-md">
+    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-5 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-orange-600 [&::-webkit-details-marker]:hidden sm:px-6">
+      <span className="flex min-w-0 items-center gap-4"><span aria-hidden="true" className="h-11 w-1 shrink-0 rounded-full bg-gradient-to-b from-orange-400 to-orange-600" /><span><span className="block text-base font-black text-slate-900">{title}</span><span className="mt-1 block text-sm text-slate-500">{description}</span></span></span>
+      <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-orange-50 text-xl font-bold text-orange-700 transition group-open:rotate-45">+</span>
+    </summary>
+    <div className="grid gap-3 border-t border-slate-100 bg-slate-50/70 p-4 sm:p-5">{children}</div>
+  </details>;
+}
+
+function OverviewSetting({ title, description, icon, children }: { title: string; description: string; icon: SetupTab | "message"; children: React.ReactNode }) {
+  return <section className="grid gap-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_6px_20px_-18px_rgba(15,23,42,0.35)] sm:p-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-8">
+    <div className="flex items-start gap-3">
+      <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-700">
+        {icon === "message" ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M5 18 3 21l.7-5A8 8 0 1 1 7 19z" /><path d="M8 11h8M8 14h5" /></svg> : <SetupTabIcon tab={icon} />}
+      </span>
+      <div className="min-w-0"><h2 className="text-base font-black text-slate-900">{title}</h2><p className="mt-1 text-sm leading-6 text-slate-500">{description}</p></div>
+    </div>
+    <div className="min-w-0">{children}</div>
+  </section>;
 }
 
 function incrementRulesFor(tournament: Tournament): IncrementRule[] {
@@ -71,7 +138,12 @@ function field(row: Record<string, unknown>, aliases: string[]) {
   return key ? String(row[key] ?? "").trim() : "";
 }
 
-function publicPlayerRow(row: Record<string, unknown>, index: number) {
+function optionalField(row: Record<string, unknown>, aliases: string[]) {
+  const key = Object.keys(row).find((candidate) => aliases.includes(normalizedHeader(candidate)));
+  return key === undefined ? undefined : String(row[key] ?? "").trim();
+}
+
+function playerImportRow(row: Record<string, unknown>, index: number) {
   const playerNumber = field(row, ["playernumber", "playerno", "number", "jerseynumber", "sno", "serialnumber"]) || String(index + 1);
   const firstName = field(row, ["firstname", "givenname"]);
   const lastName = field(row, ["lastname", "surname", "familyname"]);
@@ -85,6 +157,8 @@ function publicPlayerRow(row: Record<string, unknown>, index: number) {
     bowling_style: field(row, ["bowlingstyle", "bowlingtype"]),
     previous_team: field(row, ["previousteam", "season1team", "currentteam", "team"]),
     photo_url: field(row, ["photourl", "photo", "imageurl", "playerphoto"]),
+    whatsapp_number: optionalField(row, ["whatsappnumber"]),
+    player_consent: optionalField(row, ["playerconsent"]),
   };
 }
 
@@ -93,6 +167,12 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   const [data, setData] = useState<AuctionData | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (error || !message) return;
+    const timer = window.setTimeout(() => setMessage(""), 4000);
+    return () => window.clearTimeout(timer);
+  }, [error, message]);
   const [busy, setBusy] = useState(false);
   const [teamName, setTeamName] = useState("");
   const [teamLogo, setTeamLogo] = useState("");
@@ -102,6 +182,12 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   const [tournamentLogoUrl, setTournamentLogoUrl] = useState("");
   const [organizerLogoUrls, setOrganizerLogoUrls] = useState("");
   const [scheduledDate, setScheduledDate] = useState("");
+  const [whatsappPhoneNumberId, setWhatsappPhoneNumberId] = useState("");
+  const [whatsappTemplateName, setWhatsappTemplateName] = useState("");
+  const [saleTestStatus, setSaleTestStatus] = useState<SaleTestStatus | null>(null);
+  const [saleTestError, setSaleTestError] = useState("");
+  const [saleTestLoading, setSaleTestLoading] = useState(false);
+  const [whatsappNotificationsEnabled, setWhatsappNotificationsEnabled] = useState(false);
   const [rtmEnabled, setRtmEnabled] = useState(true);
   const [projectorFields, setProjectorFields] = useState<ProjectorPlayerField[]>(() => PROJECTOR_PLAYER_FIELDS.map((field) => field.id));
   const [showPlayerCategory, setShowPlayerCategory] = useState(true);
@@ -121,6 +207,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   const [appliedSelectionCategory, setAppliedSelectionCategory] = useState("");
   const [playerPoolFilter, setPlayerPoolFilter] = useState("");
   const [playerPoolSearchMode, setPlayerPoolSearchMode] = useState<"name" | "number">("name");
+  const [whatsappFilter, setWhatsappFilter] = useState<"all" | "accepted" | "rejected" | "not_sent">("all");
   const [playerPoolExpanded, setPlayerPoolExpanded] = useState(false);
   const [bidDraft, setBidDraft] = useState<{ key: string; value: string } | null>(null);
   const [editingPlayer, setEditingPlayer] = useState<PlayerFormData | null>(null);
@@ -152,6 +239,9 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
     setOrganizerLogoUrls((result.tournament.organizer_logo_urls ?? []).join("\n"));
     setScheduledDate(result.tournament.scheduled_date ?? "");
     setRtmEnabled(result.tournament.rtm_enabled);
+    setWhatsappNotificationsEnabled(result.tournament.whatsapp_notifications_enabled === true);
+    setWhatsappPhoneNumberId(result.tournament.whatsapp_phone_number_id ?? "");
+    setWhatsappTemplateName(result.tournament.whatsapp_template_name ?? "");
     setProjectorFields(result.tournament.projector_player_fields);
     setShowPlayerCategory(result.tournament.show_player_category);
     setProjectorTheme(result.tournament.projector_theme);
@@ -159,6 +249,39 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
     setViewerSquadView(result.tournament.viewer_squad_view);
     setIncrementRules(incrementRulesFor(result.tournament));
   }, [slug]);
+
+  const loadSaleTestStatus = useCallback(async () => {
+    setSaleTestLoading(true);
+    setSaleTestError("");
+    try {
+      const response = await fetch(`/api/admin/auctions/${encodeURIComponent(slug)}/whatsapp-test`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to load WhatsApp status.");
+      setSaleTestStatus(result);
+    } catch (reason) {
+      setSaleTestError(reason instanceof Error ? reason.message : "Unable to load WhatsApp status.");
+    } finally {
+      setSaleTestLoading(false);
+    }
+  }, [slug]);
+
+  const whatsappEnabled = data?.tournament.whatsapp_notifications_enabled === true;
+  const soldCount = data?.players.filter((player) => player.status === "sold").length ?? 0;
+  const whatsappByPlayer = new Map((saleTestStatus?.tests ?? []).map((test) => [test.player_id, test.status]));
+  const whatsappInFlight = saleTestStatus?.tests.some((test) => test.status === "pending" || test.status === "sending") ?? false;
+
+  // Sale messages are dispatched just after a sale commits, so look again shortly after the sold count changes.
+  useEffect(() => {
+    if (!whatsappEnabled) return;
+    const timers = [2500, 6000, 12000].map((delay) => window.setTimeout(() => void loadSaleTestStatus(), delay));
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [whatsappEnabled, soldCount, loadSaleTestStatus]);
+
+  useEffect(() => {
+    if (!whatsappEnabled || !whatsappInFlight) return;
+    const timer = window.setInterval(() => void loadSaleTestStatus(), 5000);
+    return () => window.clearInterval(timer);
+  }, [whatsappEnabled, whatsappInFlight, loadSaleTestStatus]);
 
   useEffect(() => {
     let active = true;
@@ -174,6 +297,9 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
           setOrganizerLogoUrls((result.tournament.organizer_logo_urls ?? []).join("\n"));
           setScheduledDate(result.tournament.scheduled_date ?? "");
           setRtmEnabled(result.tournament.rtm_enabled);
+          setWhatsappNotificationsEnabled(result.tournament.whatsapp_notifications_enabled === true);
+          setWhatsappPhoneNumberId(result.tournament.whatsapp_phone_number_id ?? "");
+          setWhatsappTemplateName(result.tournament.whatsapp_template_name ?? "");
           setProjectorFields(result.tournament.projector_player_fields);
           setShowPlayerCategory(result.tournament.show_player_category);
           setProjectorTheme(result.tournament.projector_theme);
@@ -269,14 +395,18 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   const queueSettingsDirty = selectionMode !== appliedSelectionMode || selectionCategory !== appliedSelectionCategory;
   const filteredPlayerPool = useMemo(() => {
     const query = playerPoolFilter.trim().toLowerCase();
-    if (!query) return data?.players ?? [];
     return (data?.players ?? []).filter((player) => {
+      if (whatsappFilter !== "all") {
+        const outcome = saleTestStatus?.tests.find((test) => test.player_id === player.id)?.status;
+        if (whatsappFilter === "not_sent" ? outcome === "accepted" || outcome === "rejected" : outcome !== whatsappFilter) return false;
+      }
+      if (!query) return true;
       if (playerPoolSearchMode === "number") {
         return String(player.player_number).includes(query);
       }
       return player.full_name.toLowerCase().includes(query);
     });
-  }, [data?.players, playerPoolFilter, playerPoolSearchMode]);
+  }, [data?.players, playerPoolFilter, playerPoolSearchMode, whatsappFilter, saleTestStatus]);
   const currentBasePrice = data ? getAuctionBasePrice(currentPlayer, data.categories, data.tournament.base_price) : 0;
   const nextBid = data?.tournament.current_bid == null
     ? currentBasePrice
@@ -420,7 +550,8 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Auction update failed.");
       if (!hasOptimisticUpdate) await load();
-      setMessage("Auction updated.");
+      if (typeof result.warning === "string") setError(result.warning);
+      else setMessage("Auction updated.");
       return true;
     } catch (reason) {
       if (hasOptimisticUpdate && before) setData(before);
@@ -451,6 +582,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
       ...(data?.tournament.auction_mode === "live" ? { adminPin: resetPin } : {}),
     });
     if (succeeded) {
+      setSaleTestStatus(null);
       setResetDialogOpen(false);
       setResetPin("");
     }
@@ -681,7 +813,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
       if (!firstSheet) throw new Error("The workbook does not contain a worksheet.");
       const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: "" });
       if (!rows.length) throw new Error("No player rows found in the first worksheet.");
-      const players = rows.map(publicPlayerRow);
+      const players = rows.map(playerImportRow);
       if (players.some((player) => !player.full_name || !player.category || !Number.isInteger(player.player_number) || player.player_number < 1)) {
         throw new Error("Each row needs a Name and Category; Player Number is optional and defaults to its row number.");
       }
@@ -703,9 +835,9 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   function downloadPlayerTemplate() {
     const workbook = XLSX.utils.book_new();
     const worksheet = XLSX.utils.aoa_to_sheet([
-      ["Player Number", "Name", "Category", "Role", "Batting Style", "Bowling Style", "Previous Team", "Photo URL"],
+      ["Player Number", "Name", "Category", "Role", "Batting Style", "Bowling Style", "Previous Team", "Photo URL", "WhatsappNumber", "PlayerConsent"],
     ]);
-    worksheet["!cols"] = [{ wch: 16 }, { wch: 28 }, { wch: 20 }, { wch: 20 }, { wch: 22 }, { wch: 22 }, { wch: 20 }, { wch: 50 }];
+    worksheet["!cols"] = [{ wch: 16 }, { wch: 28 }, { wch: 20 }, { wch: 20 }, { wch: 22 }, { wch: 22 }, { wch: 20 }, { wch: 50 }, { wch: 20 }, { wch: 16 }];
     XLSX.utils.book_append_sheet(workbook, worksheet, "Players");
     XLSX.writeFile(workbook, `${slug}-auction-player-template.xlsx`);
   }
@@ -894,28 +1026,39 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
     }
   }
 
+  const saleTestPanel = <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+    <span aria-hidden="true" className={`h-3 w-3 rounded-full ${whatsappEnabled ? "bg-emerald-500" : "bg-red-500"}`} />
+    <p className="text-sm font-bold text-slate-900">WhatsApp Notification Feature <span className={whatsappEnabled ? "text-emerald-700" : "text-red-700"}>{whatsappEnabled ? "Enabled" : "Disabled"}</span></p>
+    {saleTestError && <p role="alert" className="text-sm font-semibold text-red-700">{saleTestError}</p>}
+    {saleTestStatus?.configurationError && <p role="alert" className="text-sm font-semibold text-red-700">{saleTestStatus.configurationError}</p>}
+  </div>;
+
   return (
-    <main className="min-h-screen bg-[#f4f6fa] px-4 py-7 sm:px-8 sm:py-8">
+    <main className={`min-h-screen px-4 py-7 sm:px-8 sm:py-8 ${view === "setup" ? "bg-[#f3f5f8]" : "bg-[#f4f6fa]"}`}>
       <div className="mx-auto max-w-7xl">
-        <header className="relative isolate overflow-hidden rounded-3xl bg-[#091629] px-5 py-6 text-white shadow-xl shadow-slate-900/10 sm:px-8 sm:py-8">
+        <header className={`relative isolate overflow-hidden rounded-3xl px-5 py-6 text-white shadow-xl shadow-slate-900/10 sm:px-8 sm:py-8 ${view === "setup" ? "bg-gradient-to-br from-[#07172a] via-[#102b42] to-[#0d4150]" : "bg-[#091629]"}`}>
           <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-32 h-72 w-72 rounded-full bg-orange-500/15 blur-3xl" />
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 left-1/3 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
+          {view === "setup" && <div aria-hidden="true" className="pointer-events-none absolute -right-12 bottom-[-8rem] h-64 w-64 rounded-full border border-white/10 sm:h-80 sm:w-80"><div className="absolute inset-8 rounded-full border border-white/10" /><div className="absolute inset-16 rounded-full border border-white/10" /></div>}
           <div className="relative">
-            <Link href="/admin/auctions" className="text-sm font-bold text-slate-300 transition hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-300">← Auction list</Link>
-            <div className="mt-7 flex flex-wrap items-end justify-between gap-4">
+            <Link href="/admin/auctions" className="inline-flex items-center gap-2 text-sm font-bold text-slate-300 transition hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-300">← Auction list</Link>
+            <div className="mt-7 flex flex-wrap items-end justify-between gap-5">
               <div className="flex min-w-0 items-center gap-4">
                 {data.tournament.tournament_logo_url && <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-2"><AuctionImage src={data.tournament.tournament_logo_url} alt="" width={80} height={80} className="h-full w-full object-contain" /></span>}
                 <div className="min-w-0">
-                  <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-300">Auction control room</p>
+                  <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-300">{view === "setup" ? "Tournament workspace" : "Auction control room"}</p>
                   <h1 className="mt-2 break-words text-3xl font-black tracking-tight sm:text-4xl">{data.tournament.name}</h1>
-                  <p className="mt-2 text-sm text-slate-300">{view === "setup" ? "Manage your tournament, teams, and auction settings." : "Host your auction and manage live bidding."}</p>
+                  <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">{view === "setup" ? "Your home for tournament settings, players, teams and everything auction day needs." : "Host your auction and manage live bidding."}</p>
                 </div>
               </div>
-              <span className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-black uppercase tracking-wide ${data.tournament.status === "live" ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300" : "border-white/15 bg-white/10 text-slate-200"}`}><span aria-hidden="true" className="h-2 w-2 rounded-full bg-current" />{data.tournament.status}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                {view === "setup" && (data.tournament.auction_mode === "trial" || data.tournament.auction_mode === "live") && <span className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200">{data.tournament.auction_mode === "trial" ? "Trial mode" : "Live mode"}</span>}
+                <span className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-black uppercase tracking-wide ${data.tournament.status === "live" ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300" : "border-white/15 bg-white/10 text-slate-200"}`}><span aria-hidden="true" className="h-2 w-2 rounded-full bg-current" />{data.tournament.status}</span>
+              </div>
             </div>
           </div>
         </header>
-        <nav aria-label="Auction pages and sharing" className="mt-5 flex flex-wrap gap-2">
+        <nav aria-label="Auction pages and sharing" className={`mt-5 flex flex-wrap gap-2 ${view === "setup" ? "rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm" : ""}`}>
           <Link href={`/admin/auctions/${slug}`} aria-current={view === "setup" ? "page" : undefined} className={`rounded-lg border px-4 py-2 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${view === "setup" ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>Auction Setup</Link>
           <Link href={`/admin/auctions/${slug}/run`} aria-current={view === "run" ? "page" : undefined} className={`rounded-lg border px-4 py-2 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${view === "run" ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}>Auction Console</Link>
           <div className="inline-flex">
@@ -931,111 +1074,141 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
             <button type="button" onClick={() => copyShareUrl("Overlay", "/overlay")} aria-label="Copy overlay URL" title="Copy overlay URL" className="rounded-r-lg border border-l-0 border-orange-300 bg-orange-50 px-3 py-2 text-orange-800 hover:bg-orange-100"><ClipboardIcon /></button>
           </div>
         </nav>
-        {(error || message) && <p role={error ? "alert" : "status"} className={`mt-5 rounded-lg px-4 py-3 text-sm font-semibold ${error ? "bg-red-50 text-red-800" : "bg-green-50 text-green-800"}`}>{error || message}</p>}
+        {(error || message) && <div role={error ? "alert" : "status"} className={`fixed right-4 top-4 z-[100] flex max-w-[min(26rem,calc(100vw-2rem))] items-start gap-3 rounded-xl border px-4 py-3 text-sm font-semibold shadow-2xl ${error ? "border-red-200 bg-red-50 text-red-800" : "border-green-200 bg-green-50 text-green-800"}`}>
+          <p className="min-w-0 flex-1 break-words">{error || message}</p>
+          <button type="button" aria-label="Dismiss notification" onClick={() => { setError(""); setMessage(""); }} className="-mr-1 grid h-6 w-6 shrink-0 place-items-center rounded-full text-base leading-none hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">×</button>
+        </div>}
+
+        {view === "run" && saleTestPanel}
 
         {view === "setup" && <>
-        <nav aria-label="Tournament setup sections" className="mt-6 flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
-          {([
-            ["overview", "Overview"],
-            ["rules", "Categories & Rules"],
-            ["teams", "Teams"],
-            ["players", "Players"],
-            ["branding", "Branding"],
-            ["sponsors", "Sponsors"],
-          ] as const).map(([tab, label]) => <button key={tab} type="button" onClick={() => setSetupTab(tab)} aria-current={setupTab === tab ? "page" : undefined} className={`rounded-xl px-4 py-2.5 text-sm font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${setupTab === tab ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>{label}</button>)}
+        <div className="mt-8 flex items-end justify-between gap-3">
+          <div><p className="text-xs font-black uppercase tracking-[0.16em] text-orange-700">Auction setup</p><h2 className="mt-1 text-xl font-black tracking-tight text-slate-950">Your workspace</h2></div>
+          <span className="hidden text-xs font-semibold text-slate-500 sm:block">Choose a section to manage</span>
+        </div>
+        <nav aria-label="Tournament setup sections" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+          {setupTabs.map(({ id, label, description }) => <button key={id} type="button" onClick={() => setSetupTab(id)} aria-current={setupTab === id ? "page" : undefined} className={`flex min-h-20 items-start gap-3 rounded-2xl border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 sm:p-4 ${setupTab === id ? "border-slate-900 bg-slate-900 text-white shadow-lg shadow-slate-900/15" : "border-slate-200/80 bg-white text-slate-800 shadow-sm hover:border-orange-200 hover:bg-orange-50/40"}`}>
+            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${setupTab === id ? "bg-orange-400/20 text-orange-300" : "bg-slate-100 text-slate-600"}`}><SetupTabIcon tab={id} /></span>
+            <span className="min-w-0"><span className="block text-sm font-extrabold leading-tight">{label}</span><span className={`mt-1 block text-xs leading-4 ${setupTab === id ? "text-slate-300" : "text-slate-500"}`}>{description}</span></span>
+          </button>)}
         </nav>
 
         {setupTab === "overview" && <>
-        <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[["Teams", data.teams.length, "bg-orange-400"], ["Players", data.players.length, "bg-blue-400"], ["Sold", soldPlayers, "bg-emerald-400"], ["Unsold", unsoldPlayers, "bg-rose-400"]].map(([label, value, accent]) => (
-            <div key={label} className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"><span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${accent}`} /><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-2 text-3xl font-black tracking-tight text-slate-950">{value}</p></div>
+        <div className="mt-7 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-black uppercase tracking-[0.16em] text-orange-700">Tournament dashboard</p>
+            <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950">Auction overview</h2>
+            <p className="mt-1 text-sm text-slate-500">A quick snapshot of your tournament and its settings.</p>
+          </div>
+          <Link href={`/admin/auctions/${slug}/run`} className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-700">Open auction console →</Link>
+        </div>
+        <section aria-label="Tournament snapshot" className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[["Teams", data.teams.length, "Registered", "bg-orange-400"], ["Players", data.players.length, "In the player pool", "bg-blue-400"], ["Sold", soldPlayers, "Assigned to teams", "bg-emerald-400"], ["Unsold", unsoldPlayers, "Awaiting re-auction", "bg-rose-400"]].map(([label, value, detail, accent]) => (
+            <div key={label} className="relative overflow-hidden rounded-[22px] border border-slate-200/80 bg-white p-4 shadow-[0_8px_30px_-20px_rgba(15,23,42,0.2)] sm:p-5"><span aria-hidden="true" className={`absolute left-0 top-5 h-8 w-1 rounded-r-full ${accent}`} /><p className="text-xs font-bold uppercase tracking-wider text-slate-500">{label}</p><p className="mt-3 text-3xl font-black tabular-nums tracking-tight text-slate-950">{value}</p><p className="mt-1 text-xs font-medium text-slate-500">{detail}</p></div>
           ))}
         </section>
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-black text-slate-900">Tournament name</h2>
-          <p className="mt-1 text-sm text-slate-600">Change the name shown on the viewer and projector. The public URL stays the same.</p>
-          <form onSubmit={saveTournamentName} className="mt-4 flex flex-wrap items-end gap-3">
-            <label className="min-w-60 flex-1 text-xs font-bold text-slate-600">Name<input value={tournamentName} onChange={(event) => setTournamentName(event.target.value)} className={inputClass} maxLength={120} required disabled={busy} /></label>
-            <button type="submit" className={buttonClass} disabled={busy}>Save name</button>
+        <div className="mt-8">
+          <h2 className="text-lg font-black text-slate-950">Manage settings</h2>
+          <p className="mt-1 text-sm text-slate-500">Open a section to review or update its settings.</p>
+        </div>
+        <div className="mt-4 grid gap-3">
+        <OverviewSection title="Tournament settings" description="Name, auction date and RTM visibility">
+        <OverviewSetting title="Tournament name" description="Change the name shown on the viewer and projector. The public URL stays the same." icon="overview">
+          <form onSubmit={saveTournamentName} className="flex flex-wrap items-end gap-3">
+            <label className="min-w-0 flex-[1_1_12rem] text-xs font-bold text-slate-600">Name<input value={tournamentName} onChange={(event) => setTournamentName(event.target.value)} className={overviewInputClass} maxLength={120} required disabled={busy} /></label>
+            <button type="submit" className={overviewButtonClass} disabled={busy}>Save name</button>
           </form>
-        </section>
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-black text-slate-900">Auction date</h2>
-          <p className="mt-1 text-sm text-slate-600">Set the date viewers will see before the auction begins.</p>
-          <div className="mt-4 flex flex-wrap items-end gap-3">
-            <label className="block text-xs font-bold text-slate-600">Scheduled date<input type="date" value={scheduledDate} onChange={(event) => setScheduledDate(event.target.value)} className={inputClass} /></label>
-            <button type="button" className={buttonClass} disabled={busy} onClick={() => void action({ action: "schedule", scheduledDate: scheduledDate || null })}>Save date</button>
-            <Link href={`/admin/auctions/${slug}/run`} className={buttonClass}>Open auction console →</Link>
+        </OverviewSetting>
+        <OverviewSetting title="Auction date" description="Set the date viewers will see before the auction begins." icon="overview">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="min-w-0 flex-[1_1_12rem] text-xs font-bold text-slate-600">Scheduled date<input type="date" value={scheduledDate} onChange={(event) => setScheduledDate(event.target.value)} className={overviewInputClass} /></label>
+            <button type="button" className={overviewButtonClass} disabled={busy} onClick={() => void action({ action: "schedule", scheduledDate: scheduledDate || null })}>Save date</button>
+            <Link href={`/admin/auctions/${slug}/run`} className="inline-flex min-h-11 items-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">Open auction console →</Link>
           </div>
-        </section>
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-black text-slate-900">RTM enabled league</h2>
-          <p className="mt-1 text-sm text-slate-600">Controls RTM visibility on viewer pages and the RTM action in the auction console. It does not change auction rules or team RTM counts.</p>
-          <div className="mt-4 flex flex-wrap items-end gap-3">
-            <label className="block text-xs font-bold text-slate-600">RTM enabled
-              <select value={rtmEnabled ? "yes" : "no"} onChange={(event) => setRtmEnabled(event.target.value === "yes")} className={inputClass} disabled={busy}>
+        </OverviewSetting>
+        <OverviewSetting title="RTM enabled league" description="Controls RTM visibility on viewer pages and the RTM action in the auction console. It does not change auction rules or team RTM counts." icon="rules">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="min-w-0 flex-[1_1_10rem] text-xs font-bold text-slate-600">RTM enabled
+              <select value={rtmEnabled ? "yes" : "no"} onChange={(event) => setRtmEnabled(event.target.value === "yes")} className={overviewInputClass} disabled={busy}>
                 <option value="yes">Yes</option>
                 <option value="no">No</option>
               </select>
             </label>
-            <button type="button" className={buttonClass} disabled={busy} onClick={() => void action({ action: "rtm_visibility", enabled: rtmEnabled })}>Save RTM setting</button>
+            <button type="button" className={overviewButtonClass} disabled={busy} onClick={() => void action({ action: "rtm_visibility", enabled: rtmEnabled })}>Save RTM setting</button>
           </div>
-        </section>
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-black text-slate-900">Viewer squad view</h2>
-          <p className="mt-1 text-sm text-slate-600">Choose how team squads appear to viewers. Field positions are illustrative.</p>
-          <div className="mt-4 flex flex-wrap items-end gap-3">
-            <label className="block text-xs font-bold text-slate-600">Squad view
-              <select value={viewerSquadView} onChange={(event) => setViewerSquadView(event.target.value === "field" ? "field" : "cards")} className={inputClass} disabled={busy}>
+        </OverviewSetting>
+        </OverviewSection>
+        <OverviewSection title="Auction Look &amp; Feel" description="Viewer squad, projector theme, colors and player details">
+        <OverviewSetting title="Viewer squad view" description="Choose how team squads appear to viewers. Field positions are illustrative." icon="teams">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="min-w-0 flex-[1_1_10rem] text-xs font-bold text-slate-600">Squad view
+              <select value={viewerSquadView} onChange={(event) => setViewerSquadView(event.target.value === "field" ? "field" : "cards")} className={overviewInputClass} disabled={busy}>
                 <option value="cards">Cards</option>
                 <option value="field">Field view</option>
               </select>
             </label>
-            <button type="button" className={buttonClass} disabled={busy} onClick={() => void action({ action: "viewer_squad_view", view: viewerSquadView })}>Save squad view</button>
+            <button type="button" className={overviewButtonClass} disabled={busy} onClick={() => void action({ action: "viewer_squad_view", view: viewerSquadView })}>Save squad view</button>
           </div>
-        </section>
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-black text-slate-900">Projector theme</h2>
-          <p className="mt-1 text-sm text-slate-600">Choose the live projector layout. Both themes keep tournament branding and the team summary.</p>
-          <div className="mt-4 flex flex-wrap items-end gap-3">
-            <label className="block text-xs font-bold text-slate-600">Theme
-              <select value={projectorTheme} onChange={(event) => setProjectorTheme(event.target.value === "spotlight" ? "spotlight" : "classic")} className={inputClass} disabled={busy}>
+        </OverviewSetting>
+        <OverviewSetting title="Projector theme" description="Choose the live projector layout. Both themes keep tournament branding and the team summary." icon="branding">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="min-w-0 flex-[1_1_10rem] text-xs font-bold text-slate-600">Theme
+              <select value={projectorTheme} onChange={(event) => setProjectorTheme(event.target.value === "spotlight" ? "spotlight" : "classic")} className={overviewInputClass} disabled={busy}>
                 <option value="classic">Theme 1 - Classic</option>
                 <option value="spotlight">Theme 2 - Spotlight</option>
               </select>
             </label>
-            <button type="button" className={buttonClass} disabled={busy} onClick={() => void action({ action: "projector_theme", theme: projectorTheme })}>Save projector theme</button>
+            <button type="button" className={overviewButtonClass} disabled={busy} onClick={() => void action({ action: "projector_theme", theme: projectorTheme })}>Save projector theme</button>
           </div>
-        </section>
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-black text-slate-900">Auction color palette</h2>
-          <p className="mt-1 text-sm text-slate-600">Choose the colors used across this tournament’s public viewer and projector. Bid and player-status colors stay distinct.</p>
-          <fieldset className="mt-4 flex flex-wrap gap-2" disabled={busy}>
+        </OverviewSetting>
+        <OverviewSetting title="Auction color palette" description="Choose the colors used across this tournament’s public viewer and projector. Bid and player-status colors stay distinct." icon="branding">
+          <fieldset className="flex flex-wrap gap-2" disabled={busy}>
             <legend className="sr-only">Auction color palette</legend>
-            {AUCTION_COLOR_THEME_OPTIONS.map((theme) => <label key={theme.value} className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold transition ${colorTheme === theme.value ? "border-slate-900 bg-slate-50 text-slate-950 ring-2 ring-slate-900/10" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+            {AUCTION_COLOR_THEME_OPTIONS.map((theme) => <label key={theme.value} className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold transition ${colorTheme === theme.value ? "border-orange-400 bg-orange-50 text-slate-950 ring-2 ring-orange-500/15" : "border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>
               <input type="radio" name="auction-color-theme" value={theme.value} checked={colorTheme === theme.value} onChange={() => setColorTheme(theme.value)} className="peer sr-only" />
-              <span aria-hidden="true" className="h-4 w-4 rounded-full ring-1 ring-black/10 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-slate-900" style={{ backgroundColor: theme.swatch }} />
+              <span aria-hidden="true" className="h-5 w-5 rounded-full ring-1 ring-black/10 peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-slate-900" style={{ backgroundColor: theme.swatch }} />
               {theme.label}
             </label>)}
           </fieldset>
-          <button type="button" className={`${buttonClass} mt-4`} disabled={busy} onClick={() => void action({ action: "color_theme", theme: colorTheme })}>Save color palette</button>
-        </section>
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-black text-slate-900">Player Detail Fields</h2>
-          <p className="mt-1 text-sm text-slate-600">Choose which details appear on the projector and viewer pages. The player name always remains visible.</p>
-          <fieldset className="mt-4 flex flex-wrap gap-x-6 gap-y-3" disabled={busy}>
+          <button type="button" className={`${overviewButtonClass} mt-4`} disabled={busy} onClick={() => void action({ action: "color_theme", theme: colorTheme })}>Save color palette</button>
+        </OverviewSetting>
+        <OverviewSetting title="Player Detail Fields" description="Choose which details appear on the projector and viewer pages. The player name always remains visible." icon="players">
+          <fieldset className="flex flex-wrap gap-2" disabled={busy}>
             <legend className="sr-only">Projector player detail fields</legend>
-            <label className="flex items-center gap-2 text-sm font-bold text-slate-700">
+            <label className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-700">
               <input type="checkbox" checked={showPlayerCategory} onChange={(event) => setShowPlayerCategory(event.target.checked)} className="h-4 w-4 accent-orange-600" />
               Category
             </label>
-            {PROJECTOR_PLAYER_FIELDS.map((field) => <label key={field.id} className="flex items-center gap-2 text-sm font-bold text-slate-700">
+            {PROJECTOR_PLAYER_FIELDS.map((field) => <label key={field.id} className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-700">
               <input type="checkbox" checked={projectorFields.includes(field.id)} onChange={(event) => setProjectorFields((current) => event.target.checked ? [...current, field.id] : current.filter((id) => id !== field.id))} className="h-4 w-4 accent-orange-600" />
               {field.label}
             </label>)}
           </fieldset>
-          <button type="button" className={`${buttonClass} mt-4`} disabled={busy} onClick={() => void action({ action: "projector_player_fields", fields: projectorFields, showCategory: showPlayerCategory })}>Save player detail fields</button>
-        </section>
+          <button type="button" className={`${overviewButtonClass} mt-4`} disabled={busy} onClick={() => void action({ action: "projector_player_fields", fields: projectorFields, showCategory: showPlayerCategory })}>Save player detail fields</button>
+        </OverviewSetting>
+        </OverviewSection>
+        <OverviewSection title="WhatsApp notifications" description="Sender settings and sale-message status">
+        <OverviewSetting title="WhatsApp notifications" description="Currently this sends the template below to the sold player, not the auction-result template. No disables new sends for this tournament. The access token stays in the server environment." icon="message">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="min-w-0 flex-[1_1_10rem] text-xs font-bold text-slate-600">WhatsApp Notification Enable?
+              <select value={whatsappNotificationsEnabled ? "yes" : "no"} onChange={(event) => setWhatsappNotificationsEnabled(event.target.value === "yes")} className={overviewInputClass} disabled={busy}>
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
+              </select>
+            </label>
+            <label className="min-w-0 flex-[1_1_12rem] text-xs font-bold text-slate-600">Phone Number ID
+              <input inputMode="numeric" value={whatsappPhoneNumberId} onChange={(event) => setWhatsappPhoneNumberId(event.target.value)} placeholder="From Meta API Setup" pattern="[0-9]{1,30}" className={overviewInputClass} disabled={busy} />
+            </label>
+            <label className="min-w-0 flex-[1_1_14rem] text-xs font-bold text-slate-600">Template name
+              <input value={whatsappTemplateName} onChange={(event) => setWhatsappTemplateName(event.target.value)} placeholder="e.g. hello_world" pattern="[a-z0-9_]{1,512}" className={overviewInputClass} disabled={busy} />
+            </label>
+            <button type="button" className={overviewButtonClass} disabled={busy} onClick={() => { setSaleTestStatus(null); void action({ action: "whatsapp_notifications", enabled: whatsappNotificationsEnabled, phoneNumberId: whatsappPhoneNumberId, templateName: whatsappTemplateName }); }}>Save WhatsApp setting</button>
+          </div>
+          <p className="mt-3 text-xs leading-5 text-slate-500">Use the Phone Number ID (not the phone number) and an approved variable-free template for that sender. A real sender may incur messaging charges.</p>
+        </OverviewSetting>
+        {saleTestPanel}
+        </OverviewSection>
+        </div>
         </>}
 
         <div className={`mt-7 grid gap-6 ${setupTab === "branding" || setupTab === "rules" ? "lg:grid-cols-2" : "lg:grid-cols-1"} ${setupTab === "overview" ? "hidden" : ""}`}>
@@ -1121,6 +1294,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
           {setupTab === "players" && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="text-lg font-black text-slate-900">Player pool</h2>
             <p className="mt-1 text-sm text-slate-600">Download the template, fill in one player per row, then upload the completed workbook. Name and Category are required; Player Number is optional and defaults to the row number.</p>
+            <p className="mt-2 text-sm text-slate-600">Enter WhatsappNumber as text with + and country code. Use Yes or No for PlayerConsent only when it reflects the player&apos;s actual permission for Beyond Auctions sale notifications. A blank contact cell clears that saved value on re-import; a missing column leaves it unchanged.</p>
             <div className="mt-4 flex flex-wrap gap-3">
               <button type="button" className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={downloadPlayerTemplate}>Download Excel template</button>
               <label className={`inline-flex cursor-pointer items-center ${buttonClass} ${busy || data.tournament.status !== "setup" ? "cursor-not-allowed opacity-50" : ""}`}>{busy ? "Working…" : "Upload player list (Excel)"}<input type="file" accept=".xlsx,.xls" disabled={busy || data.tournament.status !== "setup"} className="sr-only" onChange={(event) => void importPlayers(event)} /></label>
@@ -1150,14 +1324,17 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
           <div className="border-b border-slate-200 p-5"><h2 className="font-black text-slate-900">Players · individual editing</h2><p className="mt-1 text-sm text-slate-600">Edit player details without re-importing the spreadsheet.</p></div>
           <div className="max-h-[420px] overflow-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="sticky top-0 bg-slate-100 text-xs uppercase text-slate-600"><tr><th className="p-3">#</th><th className="p-3">Player</th><th className="p-3">Category</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
-              <tbody>{data.players.map((player) => <tr key={player.id} className="border-t border-slate-100"><td className="p-3 font-bold">{player.player_number}</td><td className="p-3 font-semibold">{player.full_name}</td><td className="p-3">{player.category}</td><td className="p-3 capitalize">{player.status}</td><td className="p-3"><div className="flex gap-2"><button type="button" disabled={busy} onClick={() => setEditingPlayer({ id: player.id, player_number: player.player_number, full_name: player.full_name, category: player.category, role: player.role, batting_style: player.batting_style, bowling_style: player.bowling_style, previous_team: player.previous_team, photo_url: player.photo_url })} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold hover:bg-slate-50 disabled:opacity-50">Edit player</button>{data.tournament.status === "setup" && <button type="button" disabled={busy} onClick={() => setPendingDeletePlayer(player)} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-50">Delete</button>}</div></td></tr>)}</tbody>
+              <thead className="sticky top-0 bg-slate-100 text-xs uppercase text-slate-600"><tr><th className="p-3">#</th><th className="p-3">Player</th><th className="p-3">Category</th>              <th className="p-3">Status</th>{whatsappEnabled && <th className="p-3">WhatsApp</th>}<th className="p-3">Actions</th></tr></thead>
+                            <tbody>{data.players.map((player) => <tr key={player.id} className="border-t border-slate-100"><td className="p-3 font-bold">{player.player_number}</td><td className="p-3 font-semibold">{player.full_name}</td><td className="p-3">{player.category}</td><td className="p-3 capitalize">{player.status}</td>{whatsappEnabled && <td className="p-3"><WhatsappStatusBadge status={whatsappByPlayer.get(player.id)} /></td>}<td className="p-3"><div className="flex gap-2"><button type="button" disabled={busy} onClick={() => setEditingPlayer({ id: player.id, player_number: player.player_number, full_name: player.full_name, category: player.category, role: player.role, batting_style: player.batting_style, bowling_style: player.bowling_style, previous_team: player.previous_team, photo_url: player.photo_url })} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold hover:bg-slate-50 disabled:opacity-50">Edit player</button>{data.tournament.status === "setup" && <button type="button" disabled={busy} onClick={() => setPendingDeletePlayer(player)} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-50">Delete</button>}</div></td></tr>)}</tbody>
             </table>
           </div>
         </section>}
         </>}
 
-        {view === "run" && <section className="mt-7 overflow-hidden rounded-[28px] border border-slate-800 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 p-4 text-white shadow-2xl sm:p-7">
+        {view === "run" && <section className="relative isolate mt-7 overflow-hidden rounded-[28px] border border-slate-800 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 p-4 text-white shadow-2xl sm:p-7">
+          {data.tournament.auction_mode === "trial" && <div aria-hidden="true" data-testid="trial-watermark" className="pointer-events-none absolute inset-0 -z-10 grid select-none place-items-center overflow-hidden">
+            <span className="-rotate-12 text-[clamp(6rem,22vw,18rem)] font-black uppercase leading-none tracking-widest text-white/[0.06]">Trial</span>
+          </div>}
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
             <div>
               <p className="text-xs font-black uppercase tracking-[0.2em] text-orange-300">Auction control room</p>
@@ -1276,6 +1453,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
           <div className="flex flex-col justify-between gap-4 bg-gradient-to-r from-slate-950 to-slate-800 px-5 py-5 text-white sm:flex-row sm:items-center sm:px-7">
             <div><p className="text-[11px] font-black uppercase tracking-[0.2em] text-orange-300">Auction roster</p><h2 className="mt-1 text-xl font-black tracking-tight">Player pool status</h2><p className="mt-1 text-sm text-slate-300">{data.tournament.status !== "setup" ? "Player imports are available before the auction starts." : "Search and manage players in the auction."}</p></div>
             <div className="flex flex-wrap items-center gap-2">
+              {whatsappEnabled && <button type="button" onClick={() => void loadSaleTestStatus()} disabled={saleTestLoading} className="min-h-11 rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300 disabled:opacity-50">{saleTestLoading ? "Refreshing…" : "Refresh WhatsApp status"}</button>}
               <button type="button" aria-expanded={playerPoolExpanded} aria-controls="player-pool-content" onClick={() => setPlayerPoolExpanded((expanded) => !expanded)} className="min-h-11 rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-300">{playerPoolExpanded ? "Hide player pool" : "Show player pool"} <span aria-hidden="true">{playerPoolExpanded ? "−" : "+"}</span></button>
               <label className={`inline-flex cursor-pointer items-center ${buttonClass} ${busy || data.tournament.status !== "setup" ? "cursor-not-allowed opacity-50" : ""}`}>{busy ? "Working…" : "Upload player list (Excel)"}<input type="file" accept=".xlsx,.xls" disabled={busy || data.tournament.status !== "setup"} className="sr-only" onChange={(event) => void importPlayers(event)} /></label>
             </div>
@@ -1285,7 +1463,8 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
                 <span className="mr-1 text-xs font-black uppercase tracking-wider text-slate-500">Filter</span>
-                <div className="sm:w-56"><ViewerSelect variant="admin-light" label="Player search type" value={playerPoolSearchMode} options={[{ value: "name", label: "Search by Name" }, { value: "number", label: "Search by Player Number" }]} onChange={setPlayerPoolSearchMode} /></div>
+                <div className="sm:w-56"><ViewerSelect variant="admin-light" alwaysBelow label="Player search type" value={playerPoolSearchMode} options={[{ value: "name", label: "Search by Name" }, { value: "number", label: "Search by Player Number" }]} onChange={setPlayerPoolSearchMode} /></div>
+                {whatsappEnabled && <div className="sm:w-48"><ViewerSelect variant="admin-light" alwaysBelow label="WhatsApp status filter" value={whatsappFilter} options={[{ value: "all", label: "WhatsApp: All" }, { value: "accepted", label: "WhatsApp: Accepted" }, { value: "rejected", label: "WhatsApp: Rejected" }, { value: "not_sent", label: "WhatsApp: Not sent" }]} onChange={setWhatsappFilter} /></div>}
                 <input
                   value={playerPoolFilter}
                   onChange={(event) => setPlayerPoolFilter(event.target.value)}
@@ -1294,13 +1473,16 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
                   className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
                 />
               </div>
-              <p className="w-fit rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-black uppercase tracking-wide text-slate-500">{filteredPlayerPool.length} results</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {(playerPoolFilter || whatsappFilter !== "all") && <button type="button" onClick={() => { setPlayerPoolFilter(""); setWhatsappFilter("all"); }} className="min-h-9 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-black uppercase tracking-wide text-orange-700 transition hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">Clear filters</button>}
+                <p className="w-fit rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-black uppercase tracking-wide text-slate-500">{filteredPlayerPool.length} results</p>
+              </div>
             </div>
           </div>
-          <div className="max-h-[480px] overflow-auto">
+          <div className="max-h-[480px] min-h-[260px] overflow-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="sticky top-0 z-10 bg-slate-100 text-[11px] font-black uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-3">#</th><th className="px-4 py-3">Player</th><th className="px-4 py-3">Category</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Team</th><th className="px-4 py-3">Sold for</th><th className="px-4 py-3">Actions</th></tr></thead>
-              <tbody>{filteredPlayerPool.map((player) => <tr key={player.id} className={`border-t border-slate-100 transition ${currentPlayer?.id === player.id ? "bg-orange-50" : "hover:bg-slate-50/80"}`}><td className="px-5 py-4 font-bold text-slate-400">{player.player_number}</td><td className="px-4 py-4 font-bold text-slate-900">{player.full_name}</td><td className="px-4 py-4"><span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">{player.category}</span></td><td className="px-4 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold capitalize ${player.status === "sold" ? "bg-emerald-50 text-emerald-700" : player.status === "unsold" ? "bg-rose-50 text-rose-700" : "bg-sky-50 text-sky-700"}`}>{player.status}</span></td><td className="px-4 py-4 text-slate-600">{data.teams.find((team) => team.id === player.sold_team_id)?.name ?? "—"}</td><td className="px-4 py-4 font-bold tabular-nums text-slate-700">{player.sold_price ?? "—"}</td><td className="px-4 py-4"><div className="flex gap-2"><button type="button" disabled={busy || data.tournament.status !== "live" || currentPlayer?.id === player.id} onClick={() => void selectPlayerFromTable(player)} className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50">{currentPlayer?.id === player.id ? "On block" : player.status === "available" ? "Call player" : "Re-auction"}</button><button type="button" disabled={busy} onClick={() => setEditingPlayer({ id: player.id, player_number: player.player_number, full_name: player.full_name, category: player.category, role: player.role, batting_style: player.batting_style, bowling_style: player.bowling_style, previous_team: player.previous_team, photo_url: player.photo_url })} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50">Edit</button></div></td></tr>)}</tbody>
+              <thead className="sticky top-0 z-10 bg-slate-100 text-[11px] font-black uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-3">#</th><th className="px-4 py-3">Player</th><th className="px-4 py-3">Category</th><th className="px-4 py-3">Status</th>{whatsappEnabled && <th className="px-4 py-3">WhatsApp</th>}<th className="px-4 py-3">Team</th><th className="px-4 py-3">Sold for</th><th className="px-4 py-3">Actions</th></tr></thead>
+              <tbody>{filteredPlayerPool.map((player) => <tr key={player.id} className={`border-t border-slate-100 transition ${currentPlayer?.id === player.id ? "bg-orange-50" : "hover:bg-slate-50/80"}`}><td className="px-5 py-4 font-bold text-slate-400">{player.player_number}</td><td className="px-4 py-4 font-bold text-slate-900">{player.full_name}</td><td className="px-4 py-4"><span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">{player.category}</span></td><td className="px-4 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold capitalize ${player.status === "sold" ? "bg-emerald-50 text-emerald-700" : player.status === "unsold" ? "bg-rose-50 text-rose-700" : "bg-sky-50 text-sky-700"}`}>{player.status}</span></td>{whatsappEnabled && <td className="px-4 py-4"><WhatsappStatusBadge status={whatsappByPlayer.get(player.id)} /></td>}<td className="px-4 py-4 text-slate-600">{data.teams.find((team) => team.id === player.sold_team_id)?.name ?? "—"}</td><td className="px-4 py-4 font-bold tabular-nums text-slate-700">{player.sold_price ?? "—"}</td><td className="px-4 py-4"><div className="flex gap-2"><button type="button" disabled={busy || data.tournament.status !== "live" || currentPlayer?.id === player.id} onClick={() => void selectPlayerFromTable(player)} className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50">{currentPlayer?.id === player.id ? "On block" : player.status === "available" ? "Call player" : "Re-auction"}</button><button type="button" disabled={busy} onClick={() => setEditingPlayer({ id: player.id, player_number: player.player_number, full_name: player.full_name, category: player.category, role: player.role, batting_style: player.batting_style, bowling_style: player.bowling_style, previous_team: player.previous_team, photo_url: player.photo_url })} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50">Edit</button></div></td></tr>)}</tbody>
             </table>
           </div>
           </div>

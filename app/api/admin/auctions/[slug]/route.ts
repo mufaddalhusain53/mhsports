@@ -1,10 +1,11 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { isAdminAuthenticated, verifyAdminPin } from "@/lib/admin/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isProjectorPlayerFields, type ProjectorPlayerField } from "@/lib/auction/projector-fields";
 import { isProjectorTheme, type ProjectorTheme } from "@/lib/auction/projector-theme";
 import { isAuctionColorTheme, type AuctionColorTheme } from "@/lib/auction/color-theme";
 import { isViewerSquadView, type ViewerSquadView } from "@/lib/auction/viewer-squad-view";
+import { dispatchSaleTest, saleTestConfig } from "@/lib/whatsapp/sale-test";
 
 type Context = { params: Promise<{ slug: string }> };
 type AuctionAction =
@@ -22,6 +23,7 @@ type AuctionAction =
   | { action: "background"; backgroundUrl: string | null }
   | { action: "schedule"; scheduledDate: string | null }
   | { action: "rtm_visibility"; enabled: boolean }
+  | { action: "whatsapp_notifications"; enabled: boolean; phoneNumberId?: string | null; templateName?: string | null }
   | { action: "projector_player_fields"; fields: ProjectorPlayerField[]; showCategory?: boolean }
   | { action: "projector_theme"; theme: ProjectorTheme }
   | { action: "color_theme"; theme: AuctionColorTheme }
@@ -142,6 +144,33 @@ export async function PATCH(request: Request, { params }: Context) {
   }
   if (action.action === "finalize") {
     if (action.result !== "sold" && action.result !== "unsold") return NextResponse.json({ error: "Choose sold or unsold." }, { status: 400 });
+    if (action.result === "sold") {
+      const test = saleTestConfig();
+      const { data, error } = await supabaseAdmin.rpc("auction_finalize_player_with_whatsapp_test_v2", {
+        p_slug: slug, p_result: action.result, p_test_configured: !("error" in test),
+      });
+      if (error) {
+        if (error.code !== "PGRST202") return NextResponse.json({ error: error.message }, { status: 409 });
+        const { error: saleError } = await supabaseAdmin.rpc("auction_finalize_player", { p_slug: slug, p_result: action.result });
+        if (saleError) return NextResponse.json({ error: saleError.message }, { status: 409 });
+        return NextResponse.json({ success: true, warning: "Sale saved, but WhatsApp test tracking is unavailable. Apply the test migration." });
+      }
+      if (data?.tracking_failed) {
+        return NextResponse.json({ success: true, warning: "Sale saved, but WhatsApp test tracking failed. No test message was scheduled." });
+      }
+      if (data?.configuration_missing) {
+        return NextResponse.json({ success: true, warning: "Sale saved, but the WhatsApp access token, Phone Number ID or template name is missing. No test message was scheduled." });
+      }
+      if (typeof data?.test_id === "string" && !("error" in test)) {
+        try {
+          after(() => dispatchSaleTest(data.test_id, test));
+        } catch {
+          console.error("WhatsApp sale test could not be scheduled.");
+          return NextResponse.json({ success: true, warning: "Sale saved, but WhatsApp test scheduling failed. Check test status before retrying." });
+        }
+      }
+      return NextResponse.json({ success: true });
+    }
     const { error } = await supabaseAdmin.rpc("auction_finalize_player", { p_slug: slug, p_result: action.result });
     if (error) return NextResponse.json({ error: error.message }, { status: 409 });
     return NextResponse.json({ success: true });
@@ -222,6 +251,8 @@ export async function PATCH(request: Request, { params }: Context) {
       p_expected_mode: tournament.auction_mode,
     });
     if (error) return NextResponse.json({ error: `Unable to reset auction: ${error.message}` }, { status: 409 });
+    const { error: clearError } = await supabaseAdmin.from("auction_whatsapp_sale_tests").delete().eq("tournament_id", tournament.id);
+    if (clearError) return NextResponse.json({ success: true, warning: "Auction reset, but WhatsApp statuses could not be cleared." });
     return NextResponse.json({ success: true });
   }
 
@@ -602,6 +633,33 @@ export async function PATCH(request: Request, { params }: Context) {
         .update({ scheduled_date: scheduledDate, updated_at: new Date().toISOString() })
         .eq("id", tournament.id);
       if (error) return NextResponse.json({ error: `Unable to save the auction date: ${error.message}` }, { status: 500 });
+      break;
+    }
+    case "whatsapp_notifications": {
+      if (typeof action.enabled !== "boolean") {
+        return NextResponse.json({ error: "Choose whether WhatsApp notifications are enabled." }, { status: 400 });
+      }
+      const phoneNumberId = typeof action.phoneNumberId === "string" ? action.phoneNumberId.trim() : "";
+      const templateName = typeof action.templateName === "string" ? action.templateName.trim() : "";
+      if (phoneNumberId && !/^\d{1,30}$/.test(phoneNumberId)) {
+        return NextResponse.json({ error: "Phone Number ID must contain digits only." }, { status: 400 });
+      }
+      if (templateName && !/^[a-z0-9_]{1,512}$/.test(templateName)) {
+        return NextResponse.json({ error: "Template name may only use lowercase letters, numbers and underscores." }, { status: 400 });
+      }
+      if (action.enabled && (!phoneNumberId || !templateName)) {
+        return NextResponse.json({ error: "Enter the Phone Number ID and template name before enabling WhatsApp notifications." }, { status: 400 });
+      }
+      const { data, error } = await supabaseAdmin.from("auction_tournaments")
+        .update({
+          whatsapp_notifications_enabled: action.enabled,
+          whatsapp_phone_number_id: phoneNumberId || null,
+          whatsapp_template_name: templateName || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", tournament.id).select("id").maybeSingle();
+      if (error) return NextResponse.json({ error: `Unable to save WhatsApp notification setting: ${error.message}` }, { status: 500 });
+      if (!data) return NextResponse.json({ error: "Tournament not found." }, { status: 404 });
       break;
     }
     case "rtm_visibility": {

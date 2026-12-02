@@ -11,6 +11,10 @@ type PlayerImport = {
   bowling_style?: string | null;
   previous_team?: string | null;
   photo_url?: string | null;
+  whatsapp_number: string | null;
+  player_consent: boolean | null;
+  phone_provided: boolean;
+  consent_provided: boolean;
 };
 type Context = { params: Promise<{ slug: string }> };
 
@@ -57,6 +61,19 @@ export async function POST(request: Request, { params }: Context) {
     const bowlingStyle = typeof row.bowling_style === "string" ? row.bowling_style.trim() : "";
     const previousTeam = typeof row.previous_team === "string" ? row.previous_team.trim() : "";
     const photoUrl = typeof row.photo_url === "string" ? row.photo_url.trim() : "";
+    const phoneProvided = Object.hasOwn(row, "whatsapp_number");
+    const consentProvided = Object.hasOwn(row, "player_consent");
+    const phone = typeof row.whatsapp_number === "string" ? row.whatsapp_number.trim() : "";
+    const consent = typeof row.player_consent === "boolean" ? String(row.player_consent)
+      : typeof row.player_consent === "string" ? row.player_consent.trim().toLowerCase() : "";
+    if ((phoneProvided && typeof row.whatsapp_number !== "string") ||
+        (phone && !/^\+[1-9]\d{6,14}$/.test(phone))) {
+      return NextResponse.json({ error: `Player ${number}: enter WhatsAppNumber with a + and country code, or leave it blank.` }, { status: 400 });
+    }
+    if ((consentProvided && typeof row.player_consent !== "string" && typeof row.player_consent !== "boolean") ||
+        !["", "yes", "no", "true", "false", "1", "0"].includes(consent)) {
+      return NextResponse.json({ error: `Player ${number}: PlayerConsent must be Yes, No, or blank.` }, { status: 400 });
+    }
     if (!Number.isInteger(number) || number < 1 || !name || name.length > 160 || !category || category.length > 80 ||
         role.length > 100 || battingStyle.length > 100 || bowlingStyle.length > 100 || previousTeam.length > 120 ||
         !validOptionalUrl(photoUrl)) {
@@ -70,6 +87,8 @@ export async function POST(request: Request, { params }: Context) {
       player_number: number, full_name: name, category, role: role || null,
       batting_style: battingStyle || null, bowling_style: bowlingStyle || null,
       previous_team: previousTeam || null, photo_url: photoUrl || null,
+      whatsapp_number: phone || null, player_consent: consent ? ["yes", "true", "1"].includes(consent) : null,
+      phone_provided: phoneProvided, consent_provided: consentProvided,
     });
   }
 
@@ -90,10 +109,9 @@ export async function POST(request: Request, { params }: Context) {
     if (!category) {
       return NextResponse.json({ error: `Category "${player.category}" is not configured for this tournament. Add it in tournament setup before importing players.` }, { status: 400 });
     }
-    insertRows.push({ ...player, category: category.name, category_id: category.id, tournament_id: tournament.id });
+    insertRows.push({ ...player, category: category.name, category_id: category.id });
   }
-  const { error } = await supabaseAdmin.from("auction_players")
-    .upsert(insertRows, { onConflict: "tournament_id,player_number" });
+  const { error } = await supabaseAdmin.rpc("auction_import_players_with_contacts", { p_slug: slug, p_players: insertRows });
   if (error) {
     return NextResponse.json({
       error: error.code === "23505"

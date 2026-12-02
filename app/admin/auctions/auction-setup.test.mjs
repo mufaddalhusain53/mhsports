@@ -34,6 +34,7 @@ function renderSetup(status, tab = "players", options = {}) {
   const exports = {};
   new Function("require", "exports", "fetch", code)((name) => {
     if (name === "react") return react;
+    if (name === "xlsx" && options.xlsx) return options.xlsx;
     if (name === "@/lib/auction/projector-fields") return require("../../../lib/auction/projector-fields.ts");
     if (name === "@/lib/auction/color-theme") return require("../../../lib/auction/color-theme.ts");
     if (name === "@/lib/auction/domains") return require("../../../lib/auction/domains.ts");
@@ -118,6 +119,42 @@ for (const status of ["setup", "live"]) {
   });
 }
 
+test("player template and upload include private WhatsApp and consent columns", async () => {
+  let template;
+  const requests = [];
+  const xlsx = {
+    read: () => ({ SheetNames: ["Players"], Sheets: { Players: {} } }),
+    utils: {
+      book_new: () => ({}),
+      aoa_to_sheet: (rows) => { template = rows[0]; return {}; },
+      book_append_sheet: () => {},
+      sheet_to_json: () => [{ Name: "Player", Category: "A", WhatsappNumber: "+919999999999", PlayerConsent: "Yes" }],
+    },
+    writeFile: () => {},
+  };
+  const harness = renderSetup("setup", "players", {
+    harness: true, xlsx,
+    fetch: async (url, options) => {
+      requests.push({ url, options });
+      return { ok: true, json: async () => options?.method === "POST" ? { imported: 1 } : {
+        tournament: { status: "setup" }, players: [], teams: [], categories: [], sponsors: [],
+      } };
+    },
+  });
+  const find = (element, predicate) => {
+    if (!React.isValidElement(element)) return undefined;
+    if (predicate(element)) return element;
+    return React.Children.toArray(element.props.children).map((child) => find(child, predicate)).find(Boolean);
+  };
+  find(harness.render(), (element) => element.type === "button" && element.props.children === "Download Excel template").props.onClick();
+  assert.deepEqual(template.slice(-2), ["WhatsappNumber", "PlayerConsent"]);
+  const input = find(harness.render(), (element) => element.type === "input" && element.props.accept === ".xlsx,.xls");
+  await input.props.onChange({ target: { files: [{ arrayBuffer: async () => new ArrayBuffer(0) }], value: "file" } });
+  const row = JSON.parse(requests[0].options.body).players[0];
+  assert.equal(row.whatsapp_number, "+919999999999");
+  assert.equal(row.player_consent, "Yes");
+});
+
 test("auction header omits the public URL while retaining viewer and sharing controls", () => {
   for (const view of ["setup", "run"]) {
     const html = renderSetup("live", "overview", { view });
@@ -133,6 +170,76 @@ test("overview offers the viewer squad view setting", () => {
   assert.match(html, /<option value="cards" selected="">Cards<\/option>/);
   assert.match(html, /<option value="field">Field view<\/option>/);
   assert.match(html, /Save squad view/);
+});
+
+test("overview settings are grouped into collapsed sections", () => {
+  const html = renderSetup("setup", "overview");
+  const sections = [...html.matchAll(/<details\b([^>]*)>([\s\S]*?)<\/details>/g)];
+  assert.equal(sections.length, 3);
+  for (const [, attributes] of sections) assert.doesNotMatch(attributes, /\bopen(?:\s|=|$)/);
+  assert.match(sections[0][2], /Tournament settings/);
+  assert.match(sections[0][2], /Tournament name/);
+  assert.match(sections[0][2], /RTM enabled league/);
+  assert.match(sections[1][2], /Auction Look &amp; Feel/);
+  assert.match(sections[1][2], /Viewer squad view/);
+  assert.match(sections[1][2], /Projector theme/);
+  assert.match(sections[1][2], /Auction color palette/);
+  assert.match(sections[2][2], /WhatsApp Notification Enable\?/);
+  assert.match(sections[2][2], /Phone Number ID/);
+  assert.match(sections[2][2], /WhatsApp Notification Feature/);
+});
+
+test("setup navigation selects each workspace without changing its controls", () => {
+  const harness = renderSetup("setup", "overview", { harness: true, tournament: { points_per_team: 1000, max_squad_size: 25 } });
+  const find = (element, predicate) => {
+    if (!React.isValidElement(element)) return undefined;
+    if (predicate(element)) return element;
+    return React.Children.toArray(element.props.children).map((child) => find(child, predicate)).find(Boolean);
+  };
+  for (const [label, heading] of [["Teams", "Teams"], ["Players", "Player pool"], ["Branding", "Public page background"], ["Sponsors", "Sponsors"], ["Categories & Rules", "Player categories"], ["Overview", "Auction overview"]]) {
+    const nav = find(harness.render(), (element) => element.type === "nav" && element.props["aria-label"] === "Tournament setup sections");
+    const button = find(nav, (element) => element.type === "button" && React.Children.toArray(element.props.children)
+      .some((child) => React.isValidElement(child) && React.Children.toArray(child.props.children)
+        .some((item) => React.isValidElement(item) && item.props.children === label)));
+    assert.ok(button, `${label} navigation button exists`);
+    button.props.onClick();
+    assert.match(renderToStaticMarkup(harness.render()), new RegExp(heading));
+  }
+});
+
+test("overview has no connection test and takes the sender's Phone Number ID and template", () => {
+  const html = renderSetup("setup", "overview");
+  assert.doesNotMatch(html, /connection test|Send test message/);
+  assert.match(html, /Phone Number ID/);
+  assert.match(html, /Template name/);
+});
+
+test("overview lets admins save the tournament WhatsApp setting", async () => {
+  const requests = [];
+  const harness = renderSetup("setup", "overview", {
+    harness: true,
+    fetch: async (url, options) => {
+      requests.push({ url, options });
+      return { ok: true, json: async () => options?.method === "PATCH" ? { success: true } : {
+        tournament: { status: "setup", whatsapp_notifications_enabled: true }, players: [], teams: [], categories: [], sponsors: [],
+      } };
+    },
+  });
+  const find = (element, predicate) => {
+    if (!React.isValidElement(element)) return undefined;
+    if (predicate(element)) return element;
+    return React.Children.toArray(element.props.children).map((child) => find(child, predicate)).find(Boolean);
+  };
+  const initial = renderToStaticMarkup(harness.render());
+  assert.match(initial, /WhatsApp Notification Enable\?/);
+  assert.match(initial, /<option value="no" selected="">No<\/option>/);
+  const whatsapp = find(harness.render(), (element) => element.props.title === "WhatsApp notifications");
+  const select = find(whatsapp, (element) => element.type === "select" &&
+    element.props.children?.some?.((child) => child?.props?.value === "yes"));
+  select.props.onChange({ target: { value: "yes" } });
+  find(harness.render(), (element) => element.type === "button" && element.props.children === "Save WhatsApp setting").props.onClick();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(JSON.parse(requests[0].options.body), { action: "whatsapp_notifications", enabled: true, phoneNumberId: "", templateName: "" });
 });
 
 test("overview offers tournament color palettes for the public viewer and projector", () => {
@@ -219,6 +326,13 @@ test("only the current highest-bidding team is highlighted, even when it cannot 
   assert.match(html, /<button[^>]*disabled=""[^>]*border-emerald-400\/80[^>]*>.*?Team One<\/span><span[^>]*>Highest bid<\/span>/);
   assert.equal((html.match(/>Highest bid<\/span>/g) ?? []).length, 1);
   for (const id of [null, "unknown"]) assert.doesNotMatch(render(id), />Highest bid<\/span>/);
+});
+
+test("the auction console shows a TRIAL watermark only in trial mode", () => {
+  for (const [mode, expected] of [["trial", true], ["live", false]]) {
+    const html = renderSetup("live", "overview", { view: "run", tournament: { auction_mode: mode } });
+    assert.equal(/data-testid="trial-watermark"[^>]*>.*?Trial/.test(html), expected);
+  }
 });
 
 test("player pool starts collapsed and can be opened and closed", () => {
