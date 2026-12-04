@@ -38,7 +38,7 @@ test("auction domain keeps auction routes, auction admin, APIs and assets availa
   }
 });
 
-test("auction admin on the main site redirects to the auction domain with path and query", () => {
+test("auction admin on the main site starts a cross-domain sign-in handoff", () => {
   for (const [path, destination] of [
     ["/admin/auctions", "/admin/auctions"],
     ["/admin/auctions/", "/admin/auctions/"],
@@ -46,7 +46,10 @@ test("auction admin on the main site redirects to the auction domain with path a
   ]) {
     const response = exports.proxy(request("mhsports53.vercel.app", path));
     assert.equal(response.status, 307);
-    assert.equal(response.headers.get("location"), `https://beyondauctions.vercel.app${destination}`);
+    const url = new URL(response.headers.get("location"));
+    assert.equal(url.origin, "https://beyondauctions.vercel.app");
+    assert.equal(url.pathname, "/api/admin/auction-handoff/start");
+    assert.equal(url.searchParams.get("next"), destination);
   }
 });
 

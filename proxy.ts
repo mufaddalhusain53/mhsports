@@ -6,7 +6,9 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isAuctionAdmin = pathname === "/admin/auctions" || pathname.startsWith("/admin/auctions/");
   if (host === new URL(MAIN_SITE_ORIGIN).hostname && isAuctionAdmin) {
-    return NextResponse.redirect(new URL(`${pathname}${search}`, `https://${AUCTION_DOMAIN}`));
+    const handoff = new URL("/api/admin/auction-handoff/start", `https://${AUCTION_DOMAIN}`);
+    handoff.searchParams.set("next", `${pathname}${search}`);
+    return NextResponse.redirect(handoff);
   }
   if (host !== AUCTION_DOMAIN) return NextResponse.next();
 

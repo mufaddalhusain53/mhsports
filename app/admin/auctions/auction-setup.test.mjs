@@ -42,6 +42,7 @@ function renderSetup(status, tab = "players", options = {}) {
     if (name === "@/lib/auction/sponsors") return { sortSponsors: (sponsors) => sponsors };
     if (name === "@/lib/supabase/client") return { supabase: {} };
     if (name === "@/app/auction/ViewerSelect") return { __esModule: true, default: ({ label, value, options }) => React.createElement("select", { "aria-label": label, value, onChange: () => {} }, options.map((option) => React.createElement("option", { key: option.value, value: option.value }, option.label))) };
+    if (name === "@/app/components/AuctionImage" && options.renderImages) return { __esModule: true, default: ({ src, alt, className }) => React.createElement("img", { src, alt, className }) };
     if (name.startsWith("@/app/")) return { __esModule: true, default: () => null };
     return require(name);
   }, exports, options.fetch ?? globalThis.fetch);
@@ -153,6 +154,46 @@ test("player template and upload include private WhatsApp and consent columns", 
   const row = JSON.parse(requests[0].options.body).players[0];
   assert.equal(row.whatsapp_number, "+919999999999");
   assert.equal(row.player_consent, "Yes");
+});
+
+test("player import accepts Grade and PlayerLink from the roster workbook", async () => {
+  const requests = [];
+  const xlsx = {
+    read: () => ({ SheetNames: ["Players"], Sheets: { Players: {} } }),
+    utils: { sheet_to_json: () => [{ Number: 1, "Player Name": "Test Player", Grade: "A", PlayerLink: "https://drive.google.com/file/d/test/view" }] },
+  };
+  const harness = renderSetup("setup", "players", {
+    harness: true, xlsx,
+    fetch: async (url, options) => {
+      requests.push({ url, options });
+      return { ok: true, json: async () => options?.method === "POST" ? { imported: 1 } : {
+        tournament: { status: "setup" }, players: [], teams: [], categories: [], sponsors: [],
+      } };
+    },
+  });
+  const find = (element, predicate) => {
+    if (!React.isValidElement(element)) return undefined;
+    if (predicate(element)) return element;
+    return React.Children.toArray(element.props.children).map((child) => find(child, predicate)).find(Boolean);
+  };
+  const input = find(harness.render(), (element) => element.type === "input" && element.props.accept === ".xlsx,.xls");
+  await input.props.onChange({ target: { files: [{ arrayBuffer: async () => new ArrayBuffer(0) }], value: "file" } });
+  const row = JSON.parse(requests[0].options.body).players[0];
+  assert.equal(row.category, "A");
+  assert.equal(row.photo_url, "https://drive.google.com/file/d/test/view");
+});
+
+test("setup and run player tables show circular photos with initials for missing images", () => {
+  const players = [
+    { id: "p1", full_name: "Player One", player_number: 1, category: "A", status: "available", photo_url: "https://example.com/photo.png" },
+    { id: "p2", full_name: "Player Two", player_number: 2, category: "A", status: "available", photo_url: null },
+  ];
+  for (const view of ["setup", "run"]) {
+    const html = renderSetup("setup", "players", { view, players, renderImages: true });
+    assert.match(html, /src="https:\/\/example.com\/photo.png"[^>]*class="[^"]*rounded-full/);
+    assert.match(html, />PT<\/span><span>Player Two<\/span>/);
+    assert.doesNotMatch(html, /<\/th>\s+<th/);
+  }
 });
 
 test("auction header omits the public URL while retaining viewer and sharing controls", () => {
