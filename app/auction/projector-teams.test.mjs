@@ -7,6 +7,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
+const pricingCode = ts.transpileModule(readFileSync(new URL("../../lib/auction/pricing.ts", import.meta.url), "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS },
+}).outputText;
+const pricingExports = {};
+new Function("exports", pricingCode)(pricingExports);
 const categoryCode = ts.transpileModule(readFileSync(new URL("../../lib/auction/player-category.ts", import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 }).outputText;
@@ -32,7 +37,7 @@ new Function("require", "exports", searchCode)(require, searchExports);
 
 function renderProjector(teamCount, selectedTeam = false, options = {}) {
   const teams = Array.from({ length: teamCount }, (_, index) => ({
-    id: `team-${index}`, name: `Team ${index}`, slug: `team-${index}`, logo_url: null, points_remaining: 100, rtm_count: 0,
+    id: `team-${index}`, name: `Team ${index}`, slug: `team-${index}`, logo_url: null, points_remaining: 100, rtm_count: 0, ...options.team,
   }));
   const players = options.players ?? (selectedTeam ? Array.from({ length: 7 }, (_, index) => ({
     id: `player-${index}`, player_number: index + 1, full_name: `Player ${index}`, category: "A", category_id: "a",
@@ -40,7 +45,7 @@ function renderProjector(teamCount, selectedTeam = false, options = {}) {
   })) : []);
   const data = {
     tournament: { id: "test", slug: "test", status: "setup", points_per_team: 100, base_price: 0, min_squad_size: 0, max_squad_size: 8, organizer_logo_urls: [], projector_player_fields: options.playerFields ?? [], show_player_category: options.showCategory ?? true, rtm_enabled: options.rtmEnabled ?? true, ...options.tournament },
-    teams, players, categories: [], sponsors: [],
+    teams, players, categories: options.categories ?? [], sponsors: [],
   };
   let stateIndex = 0;
   const react = {
@@ -61,7 +66,7 @@ function renderProjector(teamCount, selectedTeam = false, options = {}) {
     if (name === "@/app/auction/PlayerSearch") return searchExports;
     if (name === "@/app/auction/TeamMark") return { __esModule: true, default: ({ name, size }) => React.createElement("span", { "data-team": name, "data-size": size }) };
     if (name === "@/app/auction/DeveloperWatermark") return { __esModule: true, default: () => React.createElement("div", null, "Developed By Beyond Boundaries") };
-    if (name === "@/lib/auction/pricing") return { getAuctionBasePrice: () => 0 };
+    if (name === "@/lib/auction/pricing") return pricingExports;
     if (name === "@/lib/auction/player-category") return categoryExports;
     if (name === "@/lib/auction/sponsors") return { sortSponsors: (sponsors) => sponsors };
     if (name === "@/lib/supabase/client") return { supabase: {} };
@@ -70,6 +75,25 @@ function renderProjector(teamCount, selectedTeam = false, options = {}) {
   }, exports);
   return renderToStaticMarkup(exports.default({ slug: "test" }));
 }
+
+test("projector team grid and live layouts use the current category's bid limit", () => {
+  const categories = [
+    { id: "a", base_price: 5000, min_players: 1, max_players: 1 },
+    { id: "b", base_price: 2000, min_players: 2, max_players: 3 },
+    { id: "c", base_price: 3000, min_players: 1, max_players: 2 },
+  ];
+  const players = [
+    { id: "sold", player_number: 1, full_name: "Sold Player", category: "A", category_id: "a", status: "sold", sold_team_id: "team-0", sold_price: 5000 },
+    { id: "current", player_number: 2, full_name: "Current Player", category: "C", category_id: "c", status: "available", sold_team_id: null },
+  ];
+  const options = { players, categories, team: { points_remaining: 23200, rtm_count: 1 }, tournament: { min_squad_size: 5, base_price: 500, current_player_id: "current", current_bid_team_id: "team-0" } };
+  assert.match(renderProjector(1, false, options), />Max bid<\/p><p[^>]*>20,200/);
+  for (const projector_theme of ["classic", "spotlight"]) {
+    assert.match(renderProjector(1, false, { ...options, tab: "live", tournament: { ...options.tournament, projector_theme } }), /20,200/);
+  }
+  const full = players.map((player) => player.id === "current" ? { ...player, category_id: "a" } : player);
+  assert.match(renderProjector(1, false, { ...options, players: full }), /Player Category Fulfilled/);
+});
 
 test("projector displays the developer watermark", () => {
   assert.match(renderProjector(8), /Developed By Beyond Boundaries/);

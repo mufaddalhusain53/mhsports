@@ -8,7 +8,7 @@ import AuctionResultTag from "@/app/auction/AuctionResultTag";
 import TeamMark from "@/app/auction/TeamMark";
 import ViewerSelect from "@/app/auction/ViewerSelect";
 import { sortSponsors } from "@/lib/auction/sponsors";
-import { getAuctionBasePrice, upsertAuctionCategory } from "@/lib/auction/pricing";
+import { getAuctionBasePrice, getAuctionSoldCounts, getAuctionTeamMaxBid, getAuctionTeamReserve, isAuctionCategoryFull, upsertAuctionCategory } from "@/lib/auction/pricing";
 import { AUCTION_DOMAIN, getAuctionOrigin } from "@/lib/auction/domains";
 import { AUCTION_COLOR_THEME_OPTIONS, type AuctionColorTheme } from "@/lib/auction/color-theme";
 import { PROJECTOR_PLAYER_FIELDS, type ProjectorPlayerField } from "@/lib/auction/projector-fields";
@@ -372,17 +372,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   }, [data?.tournament.id, slug]);
 
   const availablePlayers = useMemo(() => (data?.players ?? []).filter((player) => player.status === "available"), [data?.players]);
-  const soldCountsByTeam = useMemo(() => {
-    const counts = new Map<string, number>();
-    const countsByCategory = new Map<string, number>();
-    for (const player of data?.players ?? []) {
-      if (player.status !== "sold" || !player.sold_team_id) continue;
-      counts.set(player.sold_team_id, (counts.get(player.sold_team_id) ?? 0) + 1);
-      const key = `${player.sold_team_id}:${player.category_id}`;
-      countsByCategory.set(key, (countsByCategory.get(key) ?? 0) + 1);
-    }
-    return { counts, countsByCategory };
-  }, [data?.players]);
+  const soldCountsByTeam = useMemo(() => getAuctionSoldCounts(data?.players ?? []), [data?.players]);
   const playerCategories = useMemo(() => Array.from(new Set((data?.players ?? []).map((player) => player.category))).sort(), [data?.players]);
   const currentPlayer = data?.players.find((player) => player.id === data.tournament.current_player_id);
   const currentCategory = data?.categories.find((category) => category.id === currentPlayer?.category_id);
@@ -424,39 +414,14 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
     : Math.round((data.tournament.current_bid + incrementForBid(data.tournament, data.tournament.current_bid)) * 100) / 100;
   function reserveForTeam(team: Team, categoryId = currentPlayer?.category_id) {
     if (!data) return 0;
-    let remainingCategorySlots = 0;
-    let categoryReserve = 0;
-    const categoryCapacities: { basePrice: number; slots: number }[] = [];
-    for (const category of data.categories) {
-      const count = soldCountsByTeam.countsByCategory.get(`${team.id}:${category.id}`) ?? 0;
-      const currentPlayerSlot = category.id === categoryId ? 1 : 0;
-      const remaining = Math.max(category.min_players - count - currentPlayerSlot, 0);
-      remainingCategorySlots += remaining;
-      categoryReserve += remaining * category.base_price;
-      categoryCapacities.push({
-        basePrice: category.base_price,
-        slots: Math.max(category.max_players - count - currentPlayerSlot - remaining, 0),
-      });
-    }
-    let extraSquadSlots = Math.max(data.tournament.min_squad_size - (soldCountsByTeam.counts.get(team.id) ?? 0) - 1 - remainingCategorySlots, 0);
-    for (const category of categoryCapacities.sort((left, right) => left.basePrice - right.basePrice)) {
-      const reservedSlots = Math.min(extraSquadSlots, category.slots);
-      categoryReserve += reservedSlots * category.basePrice;
-      extraSquadSlots -= reservedSlots;
-      if (!extraSquadSlots) break;
-    }
-    return extraSquadSlots ? Number.POSITIVE_INFINITY : categoryReserve;
+    return getAuctionTeamReserve(team.id, categoryId, data.categories, data.tournament.min_squad_size, soldCountsByTeam);
   }
   function categoryLimitReached(team: Team, categoryId = currentPlayer?.category_id) {
-    const category = data?.categories.find((item) => item.id === categoryId);
-    if (!category) return false;
-    const bought = soldCountsByTeam.countsByCategory.get(`${team.id}:${category.id}`) ?? 0;
-    return bought >= category.max_players;
+    return isAuctionCategoryFull(team.id, categoryId, data?.categories ?? [], soldCountsByTeam);
   }
   function maximumBidForTeam(team: Team) {
-    const categoryBasePrice = currentCategory?.base_price ?? data?.tournament.base_price ?? 0;
-    const rtmBoost = (team.rtm_count ?? 0) * categoryBasePrice;
-    return Math.max(0, team.points_remaining - reserveForTeam(team) + rtmBoost);
+    if (!data) return 0;
+    return getAuctionTeamMaxBid(team, currentPlayer, data.categories, data.tournament, soldCountsByTeam);
   }
 
   const bidDraftKey = `${currentPlayer?.id ?? ""}:${data?.tournament.current_bid ?? "opening"}`;
@@ -1445,7 +1410,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
                         const overBudget = Number(bidAmount) > maxBid;
                         const atCategoryLimit = categoryLimitReached(team);
                         const leading = team.id === data.tournament.current_bid_team_id;
-                        return <button key={team.id} type="button" disabled={busy || pendingBids > 0 || Number(bidAmount) < minimumSelectableBid || overBudget || atCategoryLimit} title={atCategoryLimit ? `Maximum ${currentCategory?.max_players ?? 0} players in this category` : `Maximum bid ${maxBid} · reserve ${reserveForTeam(team)}`} className={`flex min-w-0 items-center gap-2 rounded-xl border p-2.5 text-left transition disabled:cursor-not-allowed sm:p-3 ${leading ? "border-emerald-400/80 bg-emerald-500/20 ring-1 ring-emerald-400/50 disabled:opacity-70" : "border-white/10 bg-white/5 hover:border-orange-300/50 hover:bg-orange-400/10 disabled:opacity-40"}`} onClick={() => void placeTeamBid(team)}><TeamMark name={team.name} logoUrl={team.logo_url} size="sm" /><span className="min-w-0 flex-1"><span className="block truncate text-xs font-black text-white">{team.name}</span>{leading && <span className="block text-[10px] font-black uppercase text-emerald-300">Highest bid</span>}<span className="mt-0.5 block text-[10px] font-semibold text-slate-400">{atCategoryLimit ? "Category full" : `Balance ${team.points_remaining} · Max ${maxBid}`}</span></span></button>;
+                        return <button key={team.id} type="button" disabled={busy || pendingBids > 0 || Number(bidAmount) < minimumSelectableBid || overBudget || atCategoryLimit} title={atCategoryLimit ? `Maximum ${currentCategory?.max_players ?? 0} players in this category` : `Maximum bid ${maxBid} · reserve ${reserveForTeam(team)}`} className={`flex min-w-0 items-center gap-2 rounded-xl border p-2.5 text-left transition disabled:cursor-not-allowed sm:p-3 ${leading ? "border-emerald-400/80 bg-emerald-500/20 ring-1 ring-emerald-400/50 disabled:opacity-70" : "border-white/10 bg-white/5 hover:border-orange-300/50 hover:bg-orange-400/10 disabled:opacity-40"}`} onClick={() => void placeTeamBid(team)}><TeamMark name={team.name} logoUrl={team.logo_url} size="sm" /><span className="min-w-0 flex-1"><span className="block truncate text-xs font-black text-white">{team.name}</span>{leading && <span className="block text-[10px] font-black uppercase text-emerald-300">Highest bid</span>}<span className="mt-0.5 block text-[10px] font-semibold text-slate-400">{atCategoryLimit ? "Player Category Fulfilled" : `Balance ${team.points_remaining} · Max ${maxBid}`}</span></span></button>;
                       })}</div>
                     </div>
                     <div className="mt-4 grid gap-2 sm:grid-cols-3">

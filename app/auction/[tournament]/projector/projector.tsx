@@ -10,7 +10,7 @@ import TeamMark from "@/app/auction/TeamMark";
 import ViewerSelect from "@/app/auction/ViewerSelect";
 import SoldFireworks from "../sold-fireworks";
 import { sortSponsors } from "@/lib/auction/sponsors";
-import { getAuctionBasePrice, upsertAuctionCategory, type AuctionPriceCategory } from "@/lib/auction/pricing";
+import { getAuctionBasePrice, getAuctionSoldCounts, getAuctionTeamMaxBid, isAuctionCategoryFull, upsertAuctionCategory, type AuctionBidCategory } from "@/lib/auction/pricing";
 import { displayPlayerCategory } from "@/lib/auction/player-category";
 import type { ProjectorPlayerField } from "@/lib/auction/projector-fields";
 import type { ProjectorTheme } from "@/lib/auction/projector-theme";
@@ -29,17 +29,11 @@ type Tournament = {
   current_player_id: string | null; current_bid: number | null; current_bid_team_id: string | null;
   background_url: string | null; tournament_logo_url: string | null; organizer_logo_urls: string[]; projector_player_fields: ProjectorPlayerField[]; show_player_category: boolean; projector_theme: ProjectorTheme; color_theme: AuctionColorTheme;
 };
-type Data = { tournament: Tournament; teams: Team[]; players: Player[]; categories: AuctionPriceCategory[]; sponsors: Sponsor[] };
+type Data = { tournament: Tournament; teams: Team[]; players: Player[]; categories: AuctionBidCategory[]; sponsors: Sponsor[] };
 type Tab = "live" | "teams" | "players";
 
 function points(value: number | null | undefined) {
   return value === null || value === undefined ? "—" : Number(value).toLocaleString("en-IN");
-}
-
-function maxBid(pointsRemaining: number, soldCount: number, minSquadSize: number, basePrice: number, rtmCount = 0) {
-  const remainingPlayers = Math.max(minSquadSize - soldCount, 0);
-  const reserve = Math.max(remainingPlayers - 1, 0) * basePrice;
-  return Math.max(0, pointsRemaining - reserve + rtmCount * basePrice);
 }
 
 function playerDetails(player: Player, fields: ProjectorPlayerField[], showCategory: boolean) {
@@ -104,7 +98,7 @@ export default function AuctionProjector({ slug }: { slug: string }) {
         });
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "auction_categories", filter: `tournament_id=eq.${tournamentId}` }, (change) => {
-        const row = change.new as AuctionPriceCategory;
+        const row = change.new as AuctionBidCategory;
         setData((previous) => {
           if (!previous) return previous;
           if (change.eventType === "DELETE") return { ...previous, categories: previous.categories.filter((category) => category.id !== change.old.id) };
@@ -170,7 +164,10 @@ export default function AuctionProjector({ slug }: { slug: string }) {
     ? teams.find((team) => team.id === currentPlayer.sold_team_id)
     : undefined;
   const activeTeam = currentTeam ?? resultTeam;
-  const activeTeamRoster = activeTeam ? players.filter((player) => player.status === "sold" && player.sold_team_id === activeTeam.id).length : 0;
+  const soldCounts = getAuctionSoldCounts(players);
+  const teamMaxBid = (team: Team) => isAuctionCategoryFull(team.id, currentPlayer?.category_id, categories, soldCounts)
+    ? "Player Category Fulfilled"
+    : points(getAuctionTeamMaxBid(team, currentPlayer, categories, tournament, soldCounts));
   const organizerLogos = tournament.organizer_logo_urls ?? [];
   const sponsorLogos = sponsors.filter((sponsor) => sponsor.logo_url);
   const organizerLogo = organizerLogos.length ? organizerLogos[logoIndex % organizerLogos.length] : null;
@@ -265,7 +262,7 @@ export default function AuctionProjector({ slug }: { slug: string }) {
                 <p className="text-xs font-bold uppercase tracking-wider text-white/75">{currentPlayer.status === "sold" ? "Sold for" : currentPlayer.status === "unsold" ? "Auction result" : "Player bid"}</p>
                 <p className="break-words text-2xl font-black leading-tight text-yellow-300 sm:text-4xl lg:text-5xl [@media(max-height:550px)]:text-2xl">{currentPlayer.status === "sold" ? points(currentPlayer.sold_price) : currentPlayer.status === "unsold" ? "UNSOLD" : points(tournament.current_bid ?? getAuctionBasePrice(currentPlayer, categories, tournament.base_price))}</p>
               </div>}
-              {activeTeam && <p className="auction-theme-panel px-3 py-1 text-xs font-bold uppercase text-white sm:text-sm">Max bid <span className="text-yellow-300">{points(maxBid(activeTeam.points_remaining, activeTeamRoster, tournament.min_squad_size, tournament.base_price, activeTeam.rtm_count ?? 0))}</span></p>}
+              {activeTeam && <p className="auction-theme-panel px-3 py-1 text-xs font-bold uppercase text-white sm:text-sm">Max bid <span className="text-yellow-300">{teamMaxBid(activeTeam)}</span></p>}
               <div className="flex flex-wrap justify-center gap-1 text-[10px] font-bold uppercase sm:text-xs [@media(max-height:550px)]:text-[9px]">
                 {([["Sold", soldPlayers.length, "bg-emerald-700"], ["Unsold", players.filter((player) => player.status === "unsold").length, "bg-rose-700"], ["Available", players.filter((player) => player.status === "available").length, "bg-amber-700"]] as const).map(([label, count, color]) => <span key={label} className={`${color} rounded px-2 py-1 text-white [@media(max-height:550px)]:px-1 [@media(max-height:550px)]:py-0`}>{label} {count}</span>)}
               </div>
@@ -279,7 +276,7 @@ export default function AuctionProjector({ slug }: { slug: string }) {
                 <h2 className="mt-2 line-clamp-2 text-base font-black uppercase leading-tight text-yellow-300 sm:text-xl">{activeTeam.name}</h2>
                 <div className="auction-theme-panel-deep mt-4 w-full rounded-lg px-2 py-2">
                   <p className="text-[9px] font-bold uppercase tracking-wider text-white/80 sm:text-[10px]">Max bid</p>
-                  <p className="mt-0.5 text-lg font-black leading-none text-yellow-300 sm:text-2xl">{points(maxBid(activeTeam.points_remaining, activeTeamRoster, tournament.min_squad_size, tournament.base_price, activeTeam.rtm_count ?? 0))}</p>
+                  <p className="mt-0.5 text-lg font-black leading-none text-yellow-300 sm:text-2xl">{teamMaxBid(activeTeam)}</p>
                 </div>
                 <div className="mt-3 grid w-full grid-cols-3 gap-1 text-center">
                   {([
@@ -344,7 +341,7 @@ export default function AuctionProjector({ slug }: { slug: string }) {
               {teams.map((team) => {
                 const roster = soldPlayers.filter((player) => player.sold_team_id === team.id);
                 const spent = tournament.points_per_team - team.points_remaining;
-                const currentMax = maxBid(team.points_remaining, roster.length, tournament.min_squad_size, tournament.base_price, team.rtm_count ?? 0);
+                const currentMax = teamMaxBid(team);
                 return <button type="button" key={team.id} aria-label={`View ${team.name} squad`} onClick={() => setSelectedTeamId(team.id)} className="flex min-h-0 flex-col justify-center gap-2 overflow-hidden rounded-[1rem] bg-slate-950/20 p-3 text-left backdrop-blur-[1px] transition hover:bg-slate-950/40 focus-visible:outline-2 focus-visible:outline-yellow-300 sm:p-4">
                   <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                     <TeamMark name={team.name} logoUrl={team.logo_url} size="md" />
@@ -355,7 +352,7 @@ export default function AuctionProjector({ slug }: { slug: string }) {
                     </div>
                   </div>
                   <div className="grid w-full grid-cols-3 gap-1.5">
-                    {([["Players", roster.length, "auction-theme-accent-text"], ["Spent", points(spent), "text-white"], ["Max bid", points(currentMax), "text-amber-200"]] as const).map(([label, value, color]) => <div key={label} className="min-w-0 rounded-lg border border-white/10 bg-slate-950/35 px-1.5 py-1 text-center sm:px-2">
+                    {([["Players", roster.length, "auction-theme-accent-text"], ["Spent", points(spent), "text-white"], ["Max bid", currentMax, "text-amber-200"]] as const).map(([label, value, color]) => <div key={label} className="min-w-0 rounded-lg border border-white/10 bg-slate-950/35 px-1.5 py-1 text-center sm:px-2">
                       <p className="text-[9px] font-bold uppercase tracking-wide text-white/65">{label}</p>
                       <p className={`break-all text-xs font-black leading-tight sm:text-sm ${color}`}>{value}</p>
                     </div>)}

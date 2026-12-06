@@ -14,7 +14,7 @@ import ViewerSelect from "@/app/auction/ViewerSelect";
 import { useMainSite } from "@/app/auction/useMainSite";
 import SoldFireworks from "./sold-fireworks";
 import { sortSponsors } from "@/lib/auction/sponsors";
-import { getAuctionBasePrice, upsertAuctionCategory, type AuctionPriceCategory } from "@/lib/auction/pricing";
+import { getAuctionBasePrice, getAuctionSoldCounts, getAuctionTeamMaxBid, getAuctionTeamReserve, isAuctionCategoryFull, upsertAuctionCategory, type AuctionBidCategory } from "@/lib/auction/pricing";
 import { displayPlayerCategory } from "@/lib/auction/player-category";
 import { isProjectorPlayerFields, type ProjectorPlayerField } from "@/lib/auction/projector-fields";
 import { isViewerSquadView, type ViewerSquadView } from "@/lib/auction/viewer-squad-view";
@@ -34,7 +34,7 @@ type Tournament = {
   current_bid: number | null; current_bid_team_id: string | null; background_url: string | null; tournament_logo_url: string | null;
   organizer_logo_urls: string[]; projector_player_fields: ProjectorPlayerField[]; show_player_category: boolean; viewer_squad_view: ViewerSquadView; color_theme: AuctionColorTheme; updated_at: string;
 };
-type AuctionData = { tournament: Tournament; teams: Team[]; players: Player[]; categories: AuctionPriceCategory[]; sponsors: Sponsor[] };
+type AuctionData = { tournament: Tournament; teams: Team[]; players: Player[]; categories: AuctionBidCategory[]; sponsors: Sponsor[] };
 type View = "home" | "summary" | "players" | "team";
 type PublicScreen = "overview" | "players";
 type HomeScreen = PublicScreen | "sponsors";
@@ -52,15 +52,6 @@ function formatAuctionDate(value: string) {
   const date = new Date(year, month - 1, day);
   if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return value;
   return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric" }).format(date);
-}
-
-function getReserve(soldCount: number, minSquadSize: number, basePrice: number) {
-  return Math.max(minSquadSize - soldCount - 1, 0) * basePrice;
-}
-
-function getMaxBid(pointsRemaining: number, soldCount: number, minSquadSize: number, basePrice: number, rtmCount = 0) {
-  const reserve = getReserve(soldCount, minSquadSize, basePrice);
-  return Math.max(0, pointsRemaining - reserve + rtmCount * basePrice);
 }
 
 function EmptySquad({ team }: { team: Team }) {
@@ -112,7 +103,7 @@ const AuctionPane = memo(function AuctionPane({ currentPlayer, tournament, teams
   currentPlayer: Player | undefined;
   tournament: Tournament;
   teams: Team[];
-  categories: AuctionPriceCategory[];
+  categories: AuctionBidCategory[];
   currentBidTeam: Team | undefined;
 }) {
   const playerDetails = currentPlayer ? [
@@ -138,7 +129,7 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
   tournament: Tournament;
   teams: Team[];
   players: Player[];
-  priceCategories: AuctionPriceCategory[];
+  priceCategories: AuctionBidCategory[];
   sponsors: Sponsor[];
   refreshMessage: string;
 }) {
@@ -149,6 +140,7 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
   const [search, setSearch] = useState("");
   const [activeBottomTab, setActiveBottomTab] = useState<"home" | "sponsor">("home");
   const soldPlayers = useMemo(() => players.filter((player) => player.status === "sold"), [players]);
+  const soldCounts = useMemo(() => getAuctionSoldCounts(players), [players]);
   const categories = useMemo(
     () => Array.from(new Set(players.map((player) => player.category.trim()).filter((value) => value && value.toUpperCase() !== "NONE"))).sort(),
     [players]
@@ -171,18 +163,22 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
     team,
     roster: soldPlayers.filter((player) => player.sold_team_id === team.id),
   })).sort((a, b) => a.team.name.localeCompare(b.team.name)), [teams, soldPlayers]);
-  const selectedRosterSize = selectedTeam ? soldPlayers.filter((player) => player.sold_team_id === selectedTeam.id).length : 0;
+  const teamMaxBid = (id: string, pointsRemaining: number, rtmCount: number) => isAuctionCategoryFull(id, currentPlayer?.category_id, priceCategories, soldCounts)
+    ? "Player Category Fulfilled"
+    : formatPoints(getAuctionTeamMaxBid({ id, points_remaining: pointsRemaining, rtm_count: rtmCount }, currentPlayer, priceCategories, tournament, soldCounts));
+  const selectedReserve = selectedTeam ? getAuctionTeamReserve(selectedTeam.id, currentPlayer?.category_id, priceCategories, tournament.min_squad_size, soldCounts) : 0;
   const filteredPlayers = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
+    const selectedTeamId = teams.find((team) => team.slug === selectedTeamSlug)?.id;
     const matches = players.filter((player) => {
-      if (screen === "overview" && selectedTeam) return player.status === "sold" && player.sold_team_id === selectedTeam.id;
+      if (screen === "overview" && selectedTeamId) return player.status === "sold" && player.sold_team_id === selectedTeamId;
       const matchesStatus = filterStatus === "all" || player.status === filterStatus;
       const matchesCategory = filterCategory === "all" || player.category === filterCategory;
       const matchesSearch = !query || `${player.full_name} ${player.player_number} ${player.category}`.toLocaleLowerCase().includes(query);
       return matchesStatus && matchesCategory && matchesSearch;
     });
-    return screen === "overview" && selectedTeam ? sortSquadByPoints(matches) : matches;
-  }, [players, filterCategory, filterStatus, search, screen, selectedTeam]);
+    return screen === "overview" && selectedTeamId ? sortSquadByPoints(matches) : matches;
+  }, [players, teams, selectedTeamSlug, filterCategory, filterStatus, search, screen]);
   const backgroundStyle = tournament.background_url
     ? { backgroundImage: `linear-gradient(var(--auction-background-overlay), var(--auction-background-overlay)), url("${tournament.background_url.replace(/["\\]/g, "")}")` }
     : undefined;
@@ -296,13 +292,13 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
           <div id="home-auction-content" className="min-h-0 flex-1 overflow-y-auto pr-1">
             {screen === "overview" && !selectedTeam && <div className="grid gap-2 sm:grid-cols-2">
               {teamRows.map(({ team, roster }) => {
-                const maxBid = getMaxBid(team.points_remaining, roster.length, tournament.min_squad_size, tournament.base_price, team.rtm_count ?? 0);
+                const maxBid = teamMaxBid(team.id, team.points_remaining, team.rtm_count);
                 return <button type="button" key={team.id} onClick={() => setSelectedTeamSlug(team.slug)} className="auction-theme-panel-muted flex min-w-0 items-center gap-2 rounded-xl p-2.5 text-left shadow-md backdrop-blur-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-yellow-400 sm:gap-3 sm:p-3">
                   <TeamMark name={team.name} logoUrl={team.logo_url} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[10px] font-black uppercase text-white sm:text-sm">{team.name}</p>
                     <p className="mt-1 text-lg font-black leading-none text-yellow-300 sm:text-2xl">{roster.length}</p>
-                    <p className="mt-1 text-[9px] font-bold text-white/90 sm:text-xs">Max {formatPoints(maxBid)}</p>
+                    <p className="mt-1 text-[9px] font-bold text-white/90 sm:text-xs">{maxBid === "Player Category Fulfilled" ? maxBid : `Max ${maxBid}`}</p>
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="text-base font-black text-yellow-300 sm:text-xl">{formatPoints(team.points_remaining)}</p>
@@ -320,8 +316,8 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
                   <h2 className="min-w-0 flex-1 break-words text-sm font-black uppercase sm:text-lg">{selectedTeam.name}</h2>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold sm:text-sm">
-                  <span>Reserve: {formatPoints(getReserve(selectedRosterSize, tournament.min_squad_size, tournament.base_price))}</span>
-                  <span>Max bid: {formatPoints(getMaxBid(selectedTeam.points_remaining, selectedRosterSize, tournament.min_squad_size, tournament.base_price, selectedTeam.rtm_count ?? 0))}</span>
+                  <span>Reserve: {Number.isFinite(selectedReserve) ? formatPoints(selectedReserve) : "Unavailable"}</span>
+                  <span>Max bid: {teamMaxBid(selectedTeam.id, selectedTeam.points_remaining, selectedTeam.rtm_count)}</span>
                   <span className="font-black text-yellow-300">Balance: {formatPoints(selectedTeam.points_remaining)}</span>
                 </div>
               </div>
@@ -474,7 +470,7 @@ export default function AuctionPublic({ slug, view, teamSlug, loadingLogoUrl }: 
         });
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "auction_categories", filter: `tournament_id=eq.${tournamentId}` }, (change) => {
-        const row = change.new as AuctionPriceCategory;
+        const row = change.new as AuctionBidCategory;
         setData((previous) => {
           if (!previous) return previous;
           if (change.eventType === "DELETE") return { ...previous, categories: previous.categories.filter((category) => category.id !== change.old.id) };
@@ -524,6 +520,10 @@ export default function AuctionPublic({ slug, view, teamSlug, loadingLogoUrl }: 
   const { tournament, teams, players, categories: priceCategories, sponsors } = data;
   const soldPlayers = filteredSoldPlayers;
   const activePlayers = filteredAvailableCount;
+  const soldCounts = getAuctionSoldCounts(players);
+  const teamMaxBid = (team: Team) => isAuctionCategoryFull(team.id, currentPlayer?.category_id, priceCategories, soldCounts)
+    ? "Player Category Fulfilled"
+    : formatPoints(getAuctionTeamMaxBid(team, currentPlayer, priceCategories, tournament, soldCounts));
 
   if (view === "home") {
     return <AuctionHomeViewer tournament={tournament} teams={teams} players={players} priceCategories={priceCategories} sponsors={sponsors} refreshMessage={loading ? "Updating auction data…" : error ? `Showing saved data. ${error}` : ""} />;
@@ -586,11 +586,11 @@ export default function AuctionPublic({ slug, view, teamSlug, loadingLogoUrl }: 
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               {teams.map((item) => {
                 const roster = soldPlayers.filter((player) => player.sold_team_id === item.id);
-                const maxBid = getMaxBid(item.points_remaining, roster.length, tournament.min_squad_size, tournament.base_price, item.rtm_count ?? 0);
+                const maxBid = teamMaxBid(item);
                 return <button type="button" key={item.id} onClick={() => setSelectedTeamSlug(item.slug)} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/30 bg-white/55 p-3 text-left transition hover:bg-white/75 focus:outline-none focus:ring-2 focus:ring-orange-400">
                   <TeamMark name={item.name} logoUrl={item.logo_url} />
                   <div className="min-w-0 flex-1"><p className="truncate text-xs font-black uppercase text-slate-800">{item.name}</p><p className="mt-1 text-lg font-black text-orange-700">{roster.length}/{tournament.min_squad_size}</p></div>
-                  <div className="text-right"><p className="text-lg font-black text-green-700">{formatPoints(item.points_remaining)}</p><p className="mt-1 text-[11px] font-semibold text-slate-600">Max {formatPoints(maxBid)}</p></div>
+                  <div className="text-right"><p className="text-lg font-black text-green-700">{formatPoints(item.points_remaining)}</p><p className="mt-1 text-[11px] font-semibold text-slate-600">{maxBid === "Player Category Fulfilled" ? maxBid : `Max ${maxBid}`}</p></div>
                 </button>;
               })}
             </div>
@@ -603,7 +603,7 @@ export default function AuctionPublic({ slug, view, teamSlug, loadingLogoUrl }: 
             <div className="flex items-center gap-4"><TeamMark name={team.name} logoUrl={team.logo_url} size="lg" /><div><h2 className="text-2xl font-black">{team.name}</h2></div></div>
             <div className="grid grid-cols-4 gap-3">
               <div className="rounded-lg border border-white/20 bg-slate-950/25 p-3 text-center"><p className="text-xs font-bold uppercase text-white/70">Remaining</p><p className="mt-2 text-xl font-black">+{formatPoints(team.points_remaining)}</p></div>
-              <div className="rounded-lg border border-white/20 bg-slate-950/25 p-3 text-center"><p className="text-xs font-bold uppercase text-white/70">Max</p><p className="mt-2 text-xl font-black">{formatPoints(getMaxBid(team.points_remaining, players.filter((player) => player.sold_team_id === team.id).length, tournament.min_squad_size, tournament.base_price, team.rtm_count ?? 0))}</p></div>
+              <div className="rounded-lg border border-white/20 bg-slate-950/25 p-3 text-center"><p className="text-xs font-bold uppercase text-white/70">Max</p><p className="mt-2 text-xl font-black">{teamMaxBid(team)}</p></div>
               <div className="rounded-lg border border-white/20 bg-slate-950/25 p-3 text-center"><p className="text-xs font-bold uppercase text-white/70">Players</p><p className="mt-2 text-xl font-black">{players.filter((player) => player.sold_team_id === team.id).length}/{tournament.min_squad_size}</p></div>
               <div className="rounded-lg border border-white/20 bg-slate-950/25 p-3 text-center"><p className="text-xs font-bold uppercase text-white/70">Spent</p><p className="mt-2 text-xl font-black">-{formatPoints(tournament.points_per_team - team.points_remaining)}</p></div>
             </div>

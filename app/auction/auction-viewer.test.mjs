@@ -7,6 +7,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
+const pricingCode = ts.transpileModule(readFileSync(new URL("../../lib/auction/pricing.ts", import.meta.url), "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS },
+}).outputText;
+const pricingExports = {};
+new Function("exports", pricingCode)(pricingExports);
 const categoryCode = ts.transpileModule(readFileSync(new URL("../../lib/auction/player-category.ts", import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 }).outputText;
@@ -22,7 +27,7 @@ const searchExports = {};
 new Function("require", "exports", searchCode)(require, searchExports);
 
 function renderTeam(players, squadView = "cards", showCategory = true, screen = "overview", tournamentOverrides = {}, sponsors = [], filters = {}) {
-  const states = [screen, "team-one", filters.status ?? "unsold", filters.category ?? "all", filters.search ?? "no match", "home"];
+  const states = [screen, filters.showTeamGrid ? "" : "team-one", filters.status ?? "unsold", filters.category ?? "all", filters.search ?? "no match", "home"];
   const react = {
     ...React,
     useState: () => [states.shift(), () => {}],
@@ -38,7 +43,7 @@ function renderTeam(players, squadView = "cards", showCategory = true, screen = 
     if (name === "@/app/auction/PlayerSearch") return searchExports;
     if (name === "@/app/auction/DeveloperWatermark") return { __esModule: true, default: () => React.createElement("div", null, "Developed By Beyond Boundaries") };
     if (name === "@/app/auction/useMainSite") return { useMainSite: () => true };
-    if (name === "@/lib/auction/pricing") return { getAuctionBasePrice: () => 0 };
+    if (name === "@/lib/auction/pricing") return pricingExports;
     if (name === "@/lib/auction/player-category") return categoryExports;
     if (name === "@/lib/auction/projector-fields") return { isProjectorPlayerFields: () => true };
     if (name === "@/lib/auction/viewer-squad-view") return { isViewerSquadView: () => true };
@@ -49,10 +54,30 @@ function renderTeam(players, squadView = "cards", showCategory = true, screen = 
   }, exports);
   return renderToStaticMarkup(React.createElement(exports.TestViewer, {
     tournament: { name: "Test", status: "setup", min_squad_size: 0, base_price: 0, organizer_logo_urls: [], projector_player_fields: [], show_player_category: showCategory, viewer_squad_view: squadView, ...tournamentOverrides },
-    teams: [{ id: "team-1", name: "Team One", slug: "team-one", logo_url: null, points_remaining: 100, rtm_count: 0 }],
-    players, priceCategories: [], sponsors, refreshMessage: "",
+    teams: [{ id: "team-1", name: "Team One", slug: "team-one", logo_url: null, points_remaining: 100, rtm_count: 0, ...filters.team }],
+    players, priceCategories: filters.priceCategories ?? [], sponsors, refreshMessage: "",
   }));
 }
+
+test("viewer team grid and squad use category-aware maximum bids and reserves", () => {
+  const priceCategories = [
+    { id: "a", base_price: 5000, min_players: 1, max_players: 1 },
+    { id: "b", base_price: 2000, min_players: 2, max_players: 3 },
+    { id: "c", base_price: 3000, min_players: 1, max_players: 2 },
+  ];
+  const players = [
+    { id: "sold", full_name: "Sold Player", player_number: 1, category: "A", category_id: "a", status: "sold", sold_team_id: "team-1", sold_price: 5000 },
+    { id: "current", full_name: "Current Player", player_number: 2, category: "C", category_id: "c", status: "available", sold_team_id: null },
+  ];
+  const settings = { current_player_id: "current", min_squad_size: 5, base_price: 500 };
+  const filters = { priceCategories, team: { points_remaining: 23200, rtm_count: 1 } };
+  assert.match(renderTeam(players, "cards", true, "overview", settings, [], { ...filters, showTeamGrid: true }), /Max 20,200/);
+  const squad = renderTeam(players, "cards", true, "overview", settings, [], filters);
+  assert.match(squad, /Reserve: 6,000/);
+  assert.match(squad, /Max bid: 20,200/);
+  const full = players.map((player) => player.id === "current" ? { ...player, category_id: "a" } : player);
+  assert.match(renderTeam(full, "cards", true, "overview", settings, [], { ...filters, showTeamGrid: true }), /Player Category Fulfilled/);
+});
 
 test("viewer places the watermark in bottom navigation on mobile and desktop", () => {
   const overview = renderTeam([]);

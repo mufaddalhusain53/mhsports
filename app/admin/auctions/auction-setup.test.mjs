@@ -7,6 +7,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
+const pricingCode = ts.transpileModule(readFileSync(new URL("../../../lib/auction/pricing.ts", import.meta.url), "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS },
+}).outputText;
+const pricingExports = {};
+new Function("exports", pricingCode)(pricingExports);
 const code = ts.transpileModule(readFileSync(new URL("./[slug]/auction-admin-panel.tsx", import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
@@ -14,7 +19,7 @@ const code = ts.transpileModule(readFileSync(new URL("./[slug]/auction-admin-pan
 function renderSetup(status, tab = "players", options = {}) {
   const data = {
     tournament: { id: "test", slug: "test", name: "Test", status, base_price: 0, bid_increment: 100, current_bid: null, min_squad_size: 1, rtm_enabled: options.rtmEnabled, current_player_id: options.player?.id, ...options.tournament },
-    teams: options.teams ?? [], players: options.players ?? (options.player ? [options.player] : []), categories: [], sponsors: [],
+    teams: options.teams ?? [], players: options.players ?? (options.player ? [options.player] : []), categories: options.categories ?? [], sponsors: [],
   };
   let stateIndex = 0;
   const state = [];
@@ -38,7 +43,7 @@ function renderSetup(status, tab = "players", options = {}) {
     if (name === "@/lib/auction/projector-fields") return require("../../../lib/auction/projector-fields.ts");
     if (name === "@/lib/auction/color-theme") return require("../../../lib/auction/color-theme.ts");
     if (name === "@/lib/auction/domains") return require("../../../lib/auction/domains.ts");
-    if (name === "@/lib/auction/pricing") return { getAuctionBasePrice: () => 0 };
+    if (name === "@/lib/auction/pricing") return pricingExports;
     if (name === "@/lib/auction/sponsors") return { sortSponsors: (sponsors) => sponsors };
     if (name === "@/lib/supabase/client") return { supabase: {} };
     if (name === "@/app/auction/ViewerSelect") return { __esModule: true, default: ({ label, value, options }) => React.createElement("select", { "aria-label": label, value, onChange: () => {} }, options.map((option) => React.createElement("option", { key: option.value, value: option.value }, option.label))) };
@@ -320,6 +325,21 @@ test("live player and bid summary keeps bid controls and sold safeguards", () =>
   assert.match(bidding, /aria-label="Current player and bid"[^>]*>.*Test Player.*Highest bid · Team One.*1000.*Bid increment/);
   assert.match(bidding, /aria-label="Bid amount"[^>]*value="1100"/);
   assert.doesNotMatch(bidding, /disabled=""[^>]*>✓ Sold<\/button>/);
+});
+
+test("console shows the category-aware maximum bid used by public screens", () => {
+  const categories = [
+    { id: "a", name: "A", base_price: 5000, min_players: 1, max_players: 1 },
+    { id: "b", name: "B", base_price: 2000, min_players: 2, max_players: 3 },
+    { id: "c", name: "C", base_price: 3000, min_players: 1, max_players: 2 },
+  ];
+  const player = { id: "current", full_name: "Current Player", player_number: 2, category: "C", category_id: "c", status: "available", sold_team_id: null };
+  const sold = { id: "sold", full_name: "Sold Player", player_number: 1, category: "A", category_id: "a", status: "sold", sold_team_id: "team", sold_price: 5000 };
+  const team = { id: "team", name: "Team One", points_remaining: 23200, rtm_count: 1 };
+  const options = { view: "run", player, players: [sold, player], teams: [team], categories, tournament: { min_squad_size: 5, base_price: 500 } };
+  assert.match(renderSetup("live", "overview", options), /Balance 23200 · Max 20200/);
+  const full = { ...player, category_id: "a" };
+  assert.match(renderSetup("live", "overview", { ...options, player: full, players: [sold, full] }), /Player Category Fulfilled/);
 });
 
 test("queue keeps both filters and re-auction actions together", () => {
