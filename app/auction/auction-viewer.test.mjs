@@ -79,6 +79,14 @@ test("viewer team grid and squad use category-aware maximum bids and reserves", 
   assert.match(renderTeam(full, "cards", true, "overview", settings, [], { ...filters, showTeamGrid: true }), /Player Category Fulfilled/);
 });
 
+test("held players remain available on the public viewer", () => {
+  const player = { id: "held", full_name: "Held Player", player_number: 1, category: "A", status: "available", is_on_hold: true };
+  const html = renderTeam([player], "cards", true, "players", {}, [], { status: "available", search: "" });
+  assert.match(html, /aria-label="Available players: 1"/);
+  assert.match(html, /Held Player/);
+  assert.doesNotMatch(html, /On hold|Release hold/);
+});
+
 test("viewer places the watermark in bottom navigation on mobile and desktop", () => {
   const overview = renderTeam([]);
   const sponsors = renderTeam([], "cards", true, "sponsors");

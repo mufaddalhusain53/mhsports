@@ -22,8 +22,9 @@ const squadViewCompiled = ts.transpileModule(squadViewSource, { compilerOptions:
 const squadViewExports = {};
 new Function("exports", squadViewCompiled)(squadViewExports);
 
-function createHandler({ authenticated = true, updateError = null, updated = true } = {}) {
+function createHandler({ authenticated = true, updateError = null, updated = true, rpcError = null } = {}) {
   const updates = [];
+  const calls = [];
   const dependencies = {
     "next/server": { NextResponse: Response },
     "@/lib/admin/auth": { isAdminAuthenticated: async () => authenticated },
@@ -34,6 +35,7 @@ function createHandler({ authenticated = true, updateError = null, updated = tru
     "@/lib/whatsapp/sale-test": { saleTestConfig: () => ({ enabled: false }) },
     "@/lib/supabase/admin": {
       supabaseAdmin: {
+        rpc: async (name, args) => { calls.push({ name, args }); return { error: rpcError }; },
         from: (table) => {
           assert.equal(table, "auction_tournaments");
           return {
@@ -54,7 +56,7 @@ function createHandler({ authenticated = true, updateError = null, updated = tru
     assert.ok(name in dependencies, `Unexpected dependency: ${name}`);
     return dependencies[name];
   }, exports);
-  return { PATCH: exports.PATCH, updates };
+  return { PATCH: exports.PATCH, updates, calls };
 }
 
 function request(enabled) {
@@ -66,6 +68,23 @@ function request(enabled) {
 }
 
 const context = { params: Promise.resolve({ slug: "test" }) };
+
+test("player holds require admin authentication, valid input, and propagate database errors", async () => {
+  const request = (body) => new Request("http://localhost", { method: "PATCH", body: JSON.stringify({ action: "set_player_hold", ...body }) });
+  const api = createHandler();
+  for (const onHold of [true, false]) {
+    assert.equal((await api.PATCH(request({ playerId: "player", onHold }), context)).status, 200);
+    assert.deepEqual(api.calls.at(-1), { name: "auction_set_player_hold", args: { p_slug: "test", p_player_id: "player", p_on_hold: onHold } });
+  }
+  for (const body of [{ playerId: "", onHold: true }, { playerId: "player", onHold: "true" }, { onHold: true }]) {
+    assert.equal((await api.PATCH(request(body), context)).status, 400);
+  }
+  assert.equal(api.calls.length, 2);
+  assert.equal((await createHandler({ authenticated: false }).PATCH(request({ playerId: "player", onHold: true }), context)).status, 401);
+  const response = await createHandler({ rpcError: { message: "The player on the auction block cannot be held." } }).PATCH(request({ playerId: "player", onHold: true }), context);
+  assert.equal(response.status, 409);
+  assert.match((await response.json()).error, /cannot be held/);
+});
 
 function createReauctionHandler({ authenticated = true, updateError = null } = {}) {
   const players = [

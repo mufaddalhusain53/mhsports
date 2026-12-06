@@ -350,6 +350,100 @@ test("queue keeps both filters and re-auction actions together", () => {
   assert.match(html, /No available players/);
 });
 
+test("held players cannot be called, including the player on the block", () => {
+  const players = [
+    { id: "held", full_name: "Held Player", player_number: 1, category: "A", status: "available", is_on_hold: true },
+    { id: "current", full_name: "Current Player", player_number: 2, category: "A", status: "available", is_on_hold: false },
+  ];
+  const html = renderSetup("live", "overview", { view: "run", players, player: players[1] });
+  assert.match(html, /1 on hold/);
+  assert.match(html, /Players on hold are excluded from the queue/);
+  assert.match(html, /<button[^>]*disabled=""[^>]*>Call player<\/button>/);
+  assert.match(html, /aria-label="Release Held Player"[^>]*>Release hold<\/button>/);
+  assert.match(html, /aria-label="Hold Current Player" disabled=""/);
+  assert.match(html, /<button[^>]*disabled=""[^>]*>Next Player/);
+  assert.doesNotMatch(html, /are completed \(sold or unsold\)/);
+});
+
+test("hold and release updates the queue and respects the selected category and order", async () => {
+  const players = [
+    { id: "held", full_name: "Held Player", player_number: 1, category: "A", status: "available", is_on_hold: true },
+    { id: "next", full_name: "Next Player", player_number: 2, category: "A", status: "available", is_on_hold: false },
+    { id: "other", full_name: "Other Player", player_number: 3, category: "B", status: "available", is_on_hold: false },
+  ];
+  const requests = [];
+  const fetch = async (_url, options) => {
+    if (options?.method === "PATCH") {
+      const body = JSON.parse(options.body);
+      requests.push(body);
+      if (body.action === "set_player_hold") players.find((player) => player.id === body.playerId).is_on_hold = body.onHold;
+      return { ok: true, json: async () => ({ success: true }) };
+    }
+    return { ok: true, json: async () => ({
+      tournament: { id: "test", slug: "test", name: "Test", status: "live", base_price: 0, bid_increment: 100, current_bid: null, min_squad_size: 1 },
+      teams: [], players: players.map((player) => ({ ...player })), categories: [], sponsors: [],
+    }) };
+  };
+  const find = (element, predicate) => {
+    if (!React.isValidElement(element)) return undefined;
+    if (predicate(element)) return element;
+    return React.Children.toArray(element.props.children).map((child) => find(child, predicate)).find(Boolean);
+  };
+  const harness = renderSetup("live", "overview", { view: "run", players: players.map((player) => ({ ...player })), harness: true, fetch });
+  find(harness.render(), (element) => element.props.label === "Selection method").props.onChange("sequence");
+  find(harness.render(), (element) => element.props.label === "Category filter").props.onChange("A");
+  find(harness.render(), (element) => element.type === "button" && element.props.children === "Apply changes").props.onClick();
+  find(harness.render(), (element) => element.props["aria-label"] === "Release Held Player").props.onClick();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(requests[0], { action: "set_player_hold", playerId: "held", onHold: false });
+  assert.match(renderToStaticMarkup(harness.render()), /aria-label="Hold Held Player"/);
+  find(harness.render(), (element) => element.props["aria-label"] === "Hold Held Player").props.onClick();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(requests[1], { action: "set_player_hold", playerId: "held", onHold: true });
+  find(harness.render(), (element) => element.type === "button" && element.props.children?.[0] === "Select 1st Player").props.onClick();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(requests[2], { action: "select_player", playerId: "next" });
+});
+
+test("releasing a held player makes them selectable in the applied category in both queue modes", async () => {
+  for (const mode of ["random", "sequence"]) {
+    const players = [
+      { id: "held", full_name: "Held Player", player_number: 1, category: "A", status: "available", is_on_hold: true },
+      { id: "other", full_name: "Other Player", player_number: 2, category: "B", status: "available", is_on_hold: false },
+    ];
+    const requests = [];
+    const fetch = async (_url, options) => {
+      if (options?.method === "PATCH") {
+        const body = JSON.parse(options.body);
+        requests.push(body);
+        if (body.action === "set_player_hold") players[0].is_on_hold = body.onHold;
+        return { ok: true, json: async () => ({ success: true }) };
+      }
+      return { ok: true, json: async () => ({
+        tournament: { id: "test", slug: "test", name: "Test", status: "live", base_price: 0, bid_increment: 100, current_bid: null, min_squad_size: 1 },
+        teams: [], players: players.map((player) => ({ ...player })), categories: [], sponsors: [],
+      }) };
+    };
+    const find = (element, predicate) => {
+      if (!React.isValidElement(element)) return undefined;
+      if (predicate(element)) return element;
+      return React.Children.toArray(element.props.children).map((child) => find(child, predicate)).find(Boolean);
+    };
+    const harness = renderSetup("live", "overview", { view: "run", players: players.map((player) => ({ ...player })), harness: true, fetch });
+    find(harness.render(), (element) => element.props.label === "Selection method").props.onChange(mode);
+    find(harness.render(), (element) => element.props.label === "Category filter").props.onChange("A");
+    find(harness.render(), (element) => element.type === "button" && element.props.children === "Apply changes").props.onClick();
+    assert.equal(find(harness.render(), (element) => element.type === "button" && element.props.children?.[0] === "Select 1st Player").props.disabled, true);
+    find(harness.render(), (element) => element.props["aria-label"] === "Release Held Player").props.onClick();
+    await new Promise((resolve) => setImmediate(resolve));
+    const select = find(harness.render(), (element) => element.type === "button" && element.props.children?.[0] === "Select 1st Player");
+    assert.equal(select.props.disabled, false);
+    select.props.onClick();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(requests.at(-1), { action: "select_player", playerId: "held" });
+  }
+});
+
 test("completed categories remain selectable and show completion and filtered unsold counts", () => {
   const players = [
     { id: "a1", full_name: "Sold A", player_number: 1, category: "A", status: "sold", sold_team_id: "team", sold_price: 10 },

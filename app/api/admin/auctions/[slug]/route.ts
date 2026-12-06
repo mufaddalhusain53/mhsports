@@ -34,6 +34,7 @@ type AuctionAction =
   | { action: "reset"; adminPin?: string }
   | { action: "start" | "complete" }
   | { action: "reauction_unsold"; category?: string }
+  | { action: "set_player_hold"; playerId: string; onHold: boolean }
   | { action: "select_player"; playerId: string }
   | { action: "bid"; teamId: string; amount: number }
   | { action: "correct_bid"; teamId: string; amount: number }
@@ -103,6 +104,16 @@ export async function PATCH(request: Request, { params }: Context) {
     }
     const { error } = await supabaseAdmin.rpc("auction_record_bid", {
       p_slug: slug, p_team_id: action.teamId, p_amount: action.amount,
+    });
+    if (error) return NextResponse.json({ error: error.message }, { status: 409 });
+    return NextResponse.json({ success: true });
+  }
+  if (action.action === "set_player_hold") {
+    if (typeof action.playerId !== "string" || !action.playerId || typeof action.onHold !== "boolean") {
+      return NextResponse.json({ error: "Choose a valid player and hold state." }, { status: 400 });
+    }
+    const { error } = await supabaseAdmin.rpc("auction_set_player_hold", {
+      p_slug: slug, p_player_id: action.playerId, p_on_hold: action.onHold,
     });
     if (error) return NextResponse.json({ error: error.message }, { status: 409 });
     return NextResponse.json({ success: true });

@@ -95,6 +95,14 @@ test("projector team grid and live layouts use the current category's bid limit"
   assert.match(renderProjector(1, false, { ...options, players: full }), /Player Category Fulfilled/);
 });
 
+test("held players remain available on the projector", () => {
+  const players = [{ id: "held", full_name: "Held Player", player_number: 1, category: "A", status: "available", is_on_hold: true }];
+  const html = renderProjector(1, false, { tab: "players", players });
+  assert.match(html, /Held Player/);
+  assert.match(html, />Available</);
+  assert.doesNotMatch(html, /On hold|Release hold/);
+});
+
 test("projector displays the developer watermark", () => {
   assert.match(renderProjector(8), /Developed By Beyond Boundaries/);
 });

@@ -20,7 +20,7 @@ type Team = { id: string; name: string; slug: string; logo_url: string | null; p
 type Player = {
   id: string; player_number: number; full_name: string; category: string; category_id: string; role: string | null;
   batting_style: string | null; bowling_style: string | null; previous_team: string | null; photo_url: string | null;
-  status: "available" | "sold" | "unsold"; sold_team_id: string | null; sold_price: number | null; rtm_team_id: string | null;
+  status: "available" | "sold" | "unsold"; sold_team_id: string | null; sold_price: number | null; rtm_team_id: string | null; is_on_hold: boolean;
 };
 type Sponsor = { id: string; name: string; sponsor_title: string | null; logo_url: string | null; website_url: string | null; display_order: number };
 type AuctionCategory = { id: string; name: string; base_price: number; min_players: number; max_players: number };
@@ -32,7 +32,7 @@ type Tournament = {
   tournament_logo_url: string | null; organizer_logo_urls: string[]; projector_player_fields: ProjectorPlayerField[]; show_player_category: boolean; projector_theme: ProjectorTheme; color_theme: AuctionColorTheme; viewer_squad_view: ViewerSquadView;
 };
 type AuctionData = { tournament: Tournament; teams: Team[]; players: Player[]; sponsors: Sponsor[]; categories: AuctionCategory[] };
-type PlayerFormData = Omit<Player, "category_id" | "status" | "sold_team_id" | "sold_price" | "rtm_team_id">;
+type PlayerFormData = Omit<Player, "category_id" | "status" | "sold_team_id" | "sold_price" | "rtm_team_id" | "is_on_hold">;
 type TeamFormData = Pick<Team, "id" | "name" | "logo_url" | "rtm_count">;
 type SponsorFormData = Sponsor;
 type CategoryFormData = { id: string; name: string; basePrice: string; minPlayers: string; maxPlayers: string };
@@ -372,6 +372,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   }, [data?.tournament.id, slug]);
 
   const availablePlayers = useMemo(() => (data?.players ?? []).filter((player) => player.status === "available"), [data?.players]);
+  const selectablePlayers = useMemo(() => availablePlayers.filter((player) => !player.is_on_hold), [availablePlayers]);
   const soldCountsByTeam = useMemo(() => getAuctionSoldCounts(data?.players ?? []), [data?.players]);
   const playerCategories = useMemo(() => Array.from(new Set((data?.players ?? []).map((player) => player.category))).sort(), [data?.players]);
   const currentPlayer = data?.players.find((player) => player.id === data.tournament.current_player_id);
@@ -389,10 +390,10 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   const queueUnsoldPlayers = queuePlayers.filter((player) => player.status === "unsold").length;
   const queueCompleted = queuePlayers.length > 0 && queuePlayers.every((player) => player.status === "sold" || player.status === "unsold");
   const canSelectNextPlayer = useMemo(() => {
-    const pool = availablePlayers.filter((player) => player.id !== currentPlayer?.id);
+    const pool = selectablePlayers.filter((player) => player.id !== currentPlayer?.id);
     const candidates = appliedSelectionCategory ? pool.filter((player) => player.category === appliedSelectionCategory) : pool;
     return candidates.length > 0;
-  }, [availablePlayers, currentPlayer?.id, appliedSelectionCategory]);
+  }, [selectablePlayers, currentPlayer?.id, appliedSelectionCategory]);
   const queueSettingsDirty = selectionMode !== appliedSelectionMode || selectionCategory !== appliedSelectionCategory;
   const filteredPlayerPool = useMemo(() => {
     const query = playerPoolFilter.trim().toLowerCase();
@@ -848,7 +849,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   async function selectPlayer() {
     if (!data) return;
     let playerId = "";
-    const basePool = availablePlayers.filter((player) => player.id !== currentPlayer?.id);
+    const basePool = selectablePlayers.filter((player) => player.id !== currentPlayer?.id);
     const candidates = appliedSelectionCategory ? basePool.filter((player) => player.category === appliedSelectionCategory) : basePool;
     if (!candidates.length) {
       setError("No other players are available for that selection.");
@@ -887,11 +888,23 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
 
   async function selectPlayerFromTable(player: Player) {
     if (player.id === currentPlayer?.id) return;
+    if (player.is_on_hold) {
+      setError("Release this player from hold before calling them.");
+      return;
+    }
     if (player.status === "sold") {
       setPendingReauctionPlayer(player);
       return;
     }
+
     await action({ action: "select_player", playerId: player.id });
+  }
+
+  async function setPlayerHold(player: Player) {
+    const onHold = !player.is_on_hold;
+    if (await action({ action: "set_player_hold", playerId: player.id, onHold })) {
+      setMessage(onHold ? `${player.full_name} is on hold.` : `${player.full_name} has been released from hold.`);
+    }
   }
 
   async function confirmReauction() {
@@ -1329,7 +1342,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
           </div>
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              { label: "Available", count: availablePlayers.length, color: "text-sky-300", dot: "bg-sky-400", detail: "Ready to call" },
+              { label: "Available", count: availablePlayers.length, color: "text-sky-300", dot: "bg-sky-400", detail: `${availablePlayers.length - selectablePlayers.length} on hold` },
               { label: "Sold", count: soldPlayers, color: "text-emerald-300", dot: "bg-emerald-400", detail: "Assigned to teams" },
               { label: "Unsold", count: unsoldPlayers, color: "text-rose-300", dot: "bg-rose-400", detail: "Awaiting re-auction" },
               { label: "Teams", count: data.teams.length, color: "text-orange-300", dot: "bg-orange-400", detail: "Registered teams" },
@@ -1353,6 +1366,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
                   <button type="button" className={`min-h-11 rounded-xl border px-5 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed ${queueSettingsDirty ? "border-orange-400 bg-orange-400 text-slate-950 hover:bg-orange-300 disabled:opacity-60" : "border-white/10 bg-white/5 text-slate-400"}`} disabled={busy || !queueSettingsDirty} onClick={applyQueueSettings}>{queueSettingsDirty ? "Apply changes" : "Applied"}</button>
                 </div>
                 <p className="mt-3 text-xs leading-5 text-slate-400">{queueSettingsDirty ? "Apply changes to use the selected category for the queue and re-auction." : appliedSelectionCategory ? `Selected category: ${appliedSelectionCategory} · ${queueUnsoldPlayers} unsold` : "Select and apply a category to re-auction only its unsold players."}</p>
+                {availablePlayers.some((player) => player.is_on_hold && (!appliedSelectionCategory || player.category === appliedSelectionCategory)) && <p className="mt-2 text-xs font-semibold text-amber-300">Players on hold are excluded from the queue until released.</p>}
                 <div className="mt-4 flex flex-col gap-3 rounded-xl border border-white/10 bg-slate-950/30 p-4 lg:flex-row lg:items-center lg:justify-between">
                   <div><p className="text-sm font-bold text-white">Unsold players</p><p className="mt-1 text-xs text-slate-400">Return unsold players to the available queue.</p></div>
                   <div className="flex flex-wrap gap-2">
@@ -1458,7 +1472,20 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
           <div className="max-h-[480px] min-h-[260px] overflow-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="sticky top-0 z-10 bg-slate-100 text-[11px] font-black uppercase tracking-wider text-slate-500"><tr><th className="px-5 py-3">#</th><th className="px-4 py-3">Player</th><th className="px-4 py-3">Category</th><th className="px-4 py-3">Status</th>{whatsappEnabled && <th className="px-4 py-3">WhatsApp</th>}<th className="px-4 py-3">Team</th><th className="px-4 py-3">Sold for</th><th className="px-4 py-3">Actions</th></tr></thead>
-              <tbody>{filteredPlayerPool.map((player) => <tr key={player.id} className={`border-t border-slate-100 transition ${currentPlayer?.id === player.id ? "bg-orange-50" : "hover:bg-slate-50/80"}`}><td className="px-5 py-4 font-bold text-slate-400">{player.player_number}</td><td className="px-4 py-4 font-bold text-slate-900"><PlayerName key={player.photo_url} player={player} /></td><td className="px-4 py-4"><span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">{player.category}</span></td><td className="px-4 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold capitalize ${player.status === "sold" ? "bg-emerald-50 text-emerald-700" : player.status === "unsold" ? "bg-rose-50 text-rose-700" : "bg-sky-50 text-sky-700"}`}>{player.status}</span></td>{whatsappEnabled && <td className="px-4 py-4"><WhatsappStatusBadge status={whatsappByPlayer.get(player.id)} /></td>}<td className="px-4 py-4 text-slate-600">{data.teams.find((team) => team.id === player.sold_team_id)?.name ?? "—"}</td><td className="px-4 py-4 font-bold tabular-nums text-slate-700">{player.sold_price ?? "—"}</td><td className="px-4 py-4"><div className="flex gap-2"><button type="button" disabled={busy || data.tournament.status !== "live" || currentPlayer?.id === player.id} onClick={() => void selectPlayerFromTable(player)} className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50">{currentPlayer?.id === player.id ? "On block" : player.status === "available" ? "Call player" : "Re-auction"}</button><button type="button" disabled={busy} onClick={() => setEditingPlayer({ id: player.id, player_number: player.player_number, full_name: player.full_name, category: player.category, role: player.role, batting_style: player.batting_style, bowling_style: player.bowling_style, previous_team: player.previous_team, photo_url: player.photo_url })} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50">Edit</button></div></td></tr>)}</tbody>
+              <tbody>{filteredPlayerPool.map((player) => <tr key={player.id} className={`border-t border-slate-100 transition ${currentPlayer?.id === player.id ? "bg-orange-50" : "hover:bg-slate-50/80"}`}>
+                <td className="px-5 py-4 font-bold text-slate-400">{player.player_number}</td>
+                <td className="px-4 py-4 font-bold text-slate-900"><PlayerName key={player.photo_url} player={player} /></td>
+                <td className="px-4 py-4"><span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">{player.category}</span></td>
+                <td className="px-4 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold capitalize ${player.is_on_hold ? "bg-amber-50 text-amber-700" : player.status === "sold" ? "bg-emerald-50 text-emerald-700" : player.status === "unsold" ? "bg-rose-50 text-rose-700" : "bg-sky-50 text-sky-700"}`}>{player.is_on_hold ? "On hold" : player.status}</span></td>
+                {whatsappEnabled && <td className="px-4 py-4"><WhatsappStatusBadge status={whatsappByPlayer.get(player.id)} /></td>}
+                <td className="px-4 py-4 text-slate-600">{data.teams.find((team) => team.id === player.sold_team_id)?.name ?? "—"}</td>
+                <td className="px-4 py-4 font-bold tabular-nums text-slate-700">{player.sold_price ?? "—"}</td>
+                <td className="px-4 py-4"><div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy || data.tournament.status !== "live" || currentPlayer?.id === player.id || player.is_on_hold} onClick={() => void selectPlayerFromTable(player)} className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50">{currentPlayer?.id === player.id ? "On block" : player.status === "available" ? "Call player" : "Re-auction"}</button>
+                  {player.status === "available" && <button type="button" aria-label={`${player.is_on_hold ? "Release" : "Hold"} ${player.full_name}`} disabled={busy || currentPlayer?.id === player.id} title={currentPlayer?.id === player.id ? "The player on the block cannot be held." : undefined} onClick={() => void setPlayerHold(player)} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50">{player.is_on_hold ? "Release hold" : "Hold player"}</button>}
+                  <button type="button" disabled={busy} onClick={() => setEditingPlayer({ id: player.id, player_number: player.player_number, full_name: player.full_name, category: player.category, role: player.role, batting_style: player.batting_style, bowling_style: player.bowling_style, previous_team: player.previous_team, photo_url: player.photo_url })} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50">Edit</button>
+                </div></td>
+              </tr>)}</tbody>
             </table>
           </div>
           </div>
