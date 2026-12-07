@@ -4,6 +4,14 @@ type TestConfig =
   | { error: string }
   | { token: string };
 
+export type SaleTemplateData = {
+  tournamentName: string;
+  playerName: string;
+  teamName: string;
+  auctionValue: string;
+  auctionLink: string;
+};
+
 export function saleTestConfig(): TestConfig {
   const token = process.env.WHATSAPP_ACCESS_TOKEN;
   if (!token) return { error: "WhatsApp access token is missing." };
@@ -21,7 +29,7 @@ async function recordOutcome(id: string, status: Outcome) {
   if (error) console.error("WhatsApp sale test outcome could not be recorded:", error.message);
 }
 
-export async function dispatchSaleTest(id: string, config: ReadyConfig) {
+export async function dispatchSaleTest(id: string, config: ReadyConfig, templateData: SaleTemplateData) {
   const { data: claimed, error: claimError } = await supabaseAdmin.from("auction_whatsapp_sale_tests")
     .update({ status: "sending", updated_at: new Date().toISOString() })
     .eq("id", id).eq("status", "pending").select("player_id,tournament_id").maybeSingle();
@@ -91,7 +99,26 @@ export async function dispatchSaleTest(id: string, config: ReadyConfig) {
         messaging_product: "whatsapp",
         to: contact.whatsapp_number,
         type: "template",
-        template: { name: sender.templateName, language: { code: templateLanguage } },
+        template: {
+          name: sender.templateName,
+          language: { code: templateLanguage },
+          components: [
+            {
+              type: "header",
+              parameters: [{ type: "text", parameter_name: "tournament_name", text: templateData.tournamentName }],
+            },
+            {
+              type: "body",
+              parameters: [
+                { type: "text", parameter_name: "tournament_name", text: templateData.tournamentName },
+                { type: "text", parameter_name: "player_name", text: templateData.playerName },
+                { type: "text", parameter_name: "team_name", text: templateData.teamName },
+                { type: "text", parameter_name: "auction_value", text: templateData.auctionValue },
+                { type: "text", parameter_name: "auction_link", text: templateData.auctionLink },
+              ],
+            },
+          ],
+        },
       }),
       signal: AbortSignal.timeout(10000),
       cache: "no-store",

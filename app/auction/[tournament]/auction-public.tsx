@@ -64,6 +64,36 @@ function EmptySquad({ team }: { team: Team }) {
   </div>;
 }
 
+function FittedTeamName({ name }: { name: string }) {
+  const nameRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    const element = nameRef.current;
+    if (!element) return;
+
+    const fitName = () => {
+      element.style.fontSize = "";
+      element.style.whiteSpace = "nowrap";
+      const baseSize = Number.parseFloat(getComputedStyle(element).fontSize);
+      const availableWidth = element.clientWidth;
+      const textWidth = element.scrollWidth;
+      if (availableWidth <= 0 || textWidth <= availableWidth) return;
+
+      const minSize = 7;
+      const fittedSize = baseSize * availableWidth / textWidth;
+      element.style.fontSize = `${Math.max(minSize, fittedSize - 0.25)}px`;
+      if (fittedSize < minSize) element.style.whiteSpace = "normal";
+    };
+
+    const observer = new ResizeObserver(fitName);
+    if (element.parentElement) observer.observe(element.parentElement);
+    fitName();
+    return () => observer.disconnect();
+  }, [name]);
+
+  return <p ref={nameRef} className="min-w-0 text-[10px] font-black uppercase leading-tight text-white sm:text-sm">{name}</p>;
+}
+
 function sortSquadByPoints(players: Player[]) {
   return [...players].sort((a, b) => {
     if (a.sold_price === null) return b.sold_price === null ? 0 : 1;
@@ -290,13 +320,13 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
           </div>}
 
           <div id="home-auction-content" className="min-h-0 flex-1 overflow-y-auto pr-1">
-            {screen === "overview" && !selectedTeam && <div className="grid gap-2 sm:grid-cols-2">
+            {screen === "overview" && !selectedTeam && <div className="grid grid-cols-2 gap-2">
               {teamRows.map(({ team, roster }) => {
                 const maxBid = teamMaxBid(team.id, team.points_remaining, team.rtm_count);
-                return <button type="button" key={team.id} onClick={() => setSelectedTeamSlug(team.slug)} className="auction-theme-panel-muted flex min-w-0 items-center gap-2 rounded-xl p-2.5 text-left shadow-md backdrop-blur-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-yellow-400 sm:gap-3 sm:p-3">
-                  <TeamMark name={team.name} logoUrl={team.logo_url} />
+                return <button type="button" key={team.id} onClick={() => setSelectedTeamSlug(team.slug)} className="auction-theme-panel-muted grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-xl p-2.5 text-left shadow-md backdrop-blur-sm transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-yellow-400 sm:flex sm:gap-3 sm:p-3">
+                  <span className="row-span-2 sm:row-span-1"><TeamMark name={team.name} logoUrl={team.logo_url} /></span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[10px] font-black uppercase text-white sm:text-sm">{team.name}</p>
+                    <FittedTeamName name={team.name} />
                     <p className="mt-1 text-lg font-black leading-none text-yellow-300 sm:text-2xl">{roster.length}</p>
                     <p className="mt-1 text-[9px] font-bold text-white/90 sm:text-xs">{maxBid === "Player Category Fulfilled" ? maxBid : `Max ${maxBid}`}</p>
                   </div>

@@ -1177,7 +1177,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
         </OverviewSetting>
         </OverviewSection>
         <OverviewSection title="WhatsApp notifications" description="Sender settings and sale-message status">
-        <OverviewSetting title="WhatsApp notifications" description="Currently this sends the template below to the sold player, not the auction-result template. No disables new sends for this tournament. The access token stays in the server environment." icon="message">
+        <OverviewSetting title="WhatsApp notifications" description="Send the approved auction template to sold players using tournament, player, team, value and auction-link details. Disabling this stops new sends for this tournament. The access token stays in the server environment." icon="message">
           <div className="flex flex-wrap items-end gap-3">
             <label className="min-w-0 flex-[1_1_10rem] text-xs font-bold text-slate-600">WhatsApp Notification Enable?
               <select value={whatsappNotificationsEnabled ? "yes" : "no"} onChange={(event) => setWhatsappNotificationsEnabled(event.target.value === "yes")} className={overviewInputClass} disabled={busy}>
@@ -1193,7 +1193,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
             </label>
             <button type="button" className={overviewButtonClass} disabled={busy} onClick={() => { setSaleTestStatus(null); void action({ action: "whatsapp_notifications", enabled: whatsappNotificationsEnabled, phoneNumberId: whatsappPhoneNumberId, templateName: whatsappTemplateName }); }}>Save WhatsApp setting</button>
           </div>
-          <p className="mt-3 text-xs leading-5 text-slate-500">Use the Phone Number ID (not the phone number) and an approved variable-free template for that sender. A real sender may incur messaging charges.</p>
+          <p className="mt-3 text-xs leading-5 text-slate-500">Use the Phone Number ID (not the phone number) and an approved English (US) template with named variables: tournament_name, player_name, team_name, auction_value and auction_link. The opening text header uses tournament_name. A real sender may incur messaging charges.</p>
         </OverviewSetting>
         {saleTestPanel}
         </OverviewSection>

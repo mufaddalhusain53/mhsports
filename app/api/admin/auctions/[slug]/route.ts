@@ -5,9 +5,30 @@ import { isProjectorPlayerFields, type ProjectorPlayerField } from "@/lib/auctio
 import { isProjectorTheme, type ProjectorTheme } from "@/lib/auction/projector-theme";
 import { isAuctionColorTheme, type AuctionColorTheme } from "@/lib/auction/color-theme";
 import { isViewerSquadView, type ViewerSquadView } from "@/lib/auction/viewer-squad-view";
-import { dispatchSaleTest, saleTestConfig } from "@/lib/whatsapp/sale-test";
+import { AUCTION_DOMAIN } from "@/lib/auction/domains";
+import { dispatchSaleTest, saleTestConfig, type SaleTemplateData } from "@/lib/whatsapp/sale-test";
 
 type Context = { params: Promise<{ slug: string }> };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function getSaleTemplateData(data: unknown, slug: string): SaleTemplateData | null {
+  if (!isRecord(data) || typeof data.tournament_name !== "string" || typeof data.player_name !== "string"
+    || typeof data.team_name !== "string" || typeof data.auction_value !== "number"
+    || !Number.isFinite(data.auction_value)) {
+    return null;
+  }
+  return {
+    tournamentName: data.tournament_name,
+    playerName: data.player_name,
+    teamName: data.team_name,
+    auctionValue: String(data.auction_value),
+    auctionLink: `https://${AUCTION_DOMAIN}/auction/${encodeURIComponent(slug)}`,
+  };
+}
+
 type AuctionAction =
   | { action: "rules"; pointsPerTeam: number; basePrice: number; bidIncrement: number; bidIncrementRules: { from: number; increment: number }[]; minSquadSize: number; maxSquadSize: number }
   | { action: "add_category" | "edit_category"; categoryId?: string; name: string; basePrice: number; minPlayers: number; maxPlayers: number }
@@ -173,8 +194,16 @@ export async function PATCH(request: Request, { params }: Context) {
         return NextResponse.json({ success: true, warning: "Sale saved, but the WhatsApp access token, Phone Number ID or template name is missing. No test message was scheduled." });
       }
       if (typeof data?.test_id === "string" && !("error" in test)) {
+        const templateData = getSaleTemplateData(data.template_data, slug);
+        if (!templateData) {
+          const { error: trackingError } = await supabaseAdmin.from("auction_whatsapp_sale_tests")
+            .update({ status: "settings_error", updated_at: new Date().toISOString() })
+            .eq("id", data.test_id).eq("status", "pending");
+          if (trackingError) console.error("WhatsApp template data failure could not be recorded:", trackingError.message);
+          return NextResponse.json({ success: true, warning: "Sale saved, but WhatsApp template data is unavailable. Apply the latest WhatsApp template migration." });
+        }
         try {
-          after(() => dispatchSaleTest(data.test_id, test));
+          after(() => dispatchSaleTest(data.test_id, test, templateData));
         } catch {
           console.error("WhatsApp sale test could not be scheduled.");
           return NextResponse.json({ success: true, warning: "Sale saved, but WhatsApp test scheduling failed. Check test status before retrying." });
