@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { BEYOND_BOUNDARIES_WHATSAPP_URL } from "@/lib/beyond-boundaries-contact";
 
 export default function AdminLogin({ auction = false, restricted = false }: { auction?: boolean; restricted?: boolean }) {
   const [pin, setPin] = useState("");
@@ -46,13 +47,15 @@ export default function AdminLogin({ auction = false, restricted = false }: { au
         <div aria-hidden="true" className="h-1.5 bg-gradient-to-r from-cyan-400 via-blue-500 to-amber-400" />
         <div className="px-6 py-7 sm:px-9 sm:py-9">
           <div className="text-center">
-            <div className="mx-auto grid h-24 w-24 place-items-center rounded-2xl border border-slate-100 bg-slate-50 p-2 shadow-sm">
-              <img
-                src={auction ? "/beyond-auctions-logo.png" : "/beyond-boundaries-logo.png"}
-                alt={auction ? "Beyond Auctions" : "Beyond Boundaries"}
-                className="h-full w-full object-contain"
-              />
-            </div>
+            {auction ? (
+              <div className="mx-auto grid h-24 w-24 place-items-center rounded-2xl border border-slate-100 bg-slate-50 p-2 shadow-sm">
+                <img src="/beyond-auctions-logo.png" alt="Beyond Auctions" className="h-full w-full object-contain" />
+              </div>
+            ) : (
+              <a href={BEYOND_BOUNDARIES_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" aria-label="Contact Beyond Boundaries on WhatsApp" className="mx-auto grid h-24 w-24 place-items-center rounded-2xl border border-slate-100 bg-slate-50 p-2 shadow-sm">
+                <img src="/beyond-boundaries-logo.png" alt="" className="h-full w-full object-contain" />
+              </a>
+            )}
 
             <p className="mt-5 text-[10px] font-black uppercase tracking-[0.2em] text-blue-700">
               {auction ? "Beyond Auctions" : "Beyond Boundaries"}

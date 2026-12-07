@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import * as XLSX from "xlsx";
+import { BEYOND_BOUNDARIES_WHATSAPP_URL } from "@/lib/beyond-boundaries-contact";
 import QuadClashRegistrationAdmin from "./quadclash-registration-admin";
 import QuadClashJerseyAdmin from "./quadclash-jersey-admin";
 import FcPointsPdfUpload from "./fc-points-pdf-upload";
@@ -173,11 +174,13 @@ export default function AdminDashboard({ responses, view, readOnly }: Props) {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-5 sm:px-6 lg:px-8">
 
           <div className="flex items-center gap-3">
-            <img
-              src="/beyond-boundaries-logo.png"
-              alt="Beyond Boundaries"
-              className="h-12 w-auto object-contain"
-            />
+            <a href={BEYOND_BOUNDARIES_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" aria-label="Contact Beyond Boundaries on WhatsApp">
+              <img
+                src="/beyond-boundaries-logo.png"
+                alt=""
+                className="h-12 w-auto object-contain"
+              />
+            </a>
 
             <div>
               <h1 className="text-lg font-black text-slate-900 sm:text-xl">

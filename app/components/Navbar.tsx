@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { INTER_MOHALLA_ENABLED } from "@/lib/tournament-features";
 import { AUCTION_DOMAIN, getAuctionOrigin } from "@/lib/auction/domains";
+import { BEYOND_BOUNDARIES_WHATSAPP_URL } from "@/lib/beyond-boundaries-contact";
 
 const subscribeToOrigin = () => () => {};
 const getPublicOrigin = () => getAuctionOrigin(window.location.hostname, window.location.origin);
@@ -38,6 +39,7 @@ export default function Navbar({ brand = "site" }: { brand?: "site" | "admin" | 
   ];
   const navigationLinks = brand === "site" ? exploreLinks : [...exploreLinks, { href: "/admin", label: "Admin" }];
   const MainSiteLink = brand === "auction" ? "a" : Link;
+  const BrandingLink = brand === "admin" ? "a" : MainSiteLink;
   const branding = brand === "auction"
     ? { href: "/admin/auctions", logo: "/beyond-auctions-logo.png", name: "Beyond Auctions", tagline: "AUCTION MANAGEMENT" }
     : brand === "admin"
@@ -47,15 +49,22 @@ export default function Navbar({ brand = "site" }: { brand?: "site" | "admin" | 
   return (
     <header className="sticky top-0 z-50 border-b border-cyan-200/20 bg-gradient-to-r from-slate-950 via-blue-950 to-sky-900 shadow-[0_8px_24px_rgba(15,23,42,0.2)]">
       <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-3 px-4 sm:h-24 sm:px-6 md:px-10">
-        <Link href={branding.href} onClick={closeMenu} className="flex min-w-0 items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-200 sm:gap-3">
+        <BrandingLink
+          href={brand === "admin" ? BEYOND_BOUNDARIES_WHATSAPP_URL : branding.href}
+          onClick={closeMenu}
+          target={brand === "admin" ? "_blank" : undefined}
+          rel={brand === "admin" ? "noopener noreferrer" : undefined}
+          aria-label={brand === "admin" ? "Contact Beyond Boundaries on WhatsApp" : undefined}
+          className="flex min-w-0 items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-200 sm:gap-3"
+        >
           <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-1 shadow-md ring-1 ring-white/30 sm:h-16 sm:w-16">
-            <img src={branding.logo} alt={branding.name} className="h-full w-full object-contain" />
+            <img src={branding.logo} alt={brand === "admin" ? "" : branding.name} className="h-full w-full object-contain" />
           </span>
           <div className="min-w-0 text-left">
             <div className="truncate text-[clamp(0.65rem,3.4vw,0.875rem)] font-black uppercase tracking-tight text-white sm:text-lg md:text-xl">{branding.name}</div>
             <div className="mt-0.5 truncate text-[9px] font-bold tracking-wide text-cyan-100/80 sm:mt-1 sm:text-xs">{branding.tagline}</div>
           </div>
-        </Link>
+        </BrandingLink>
 
         <nav aria-label="Main navigation" className="hidden shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/5 p-1 lg:flex">
           {navigationLinks.map((item) => (
