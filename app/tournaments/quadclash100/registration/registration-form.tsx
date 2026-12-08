@@ -686,7 +686,7 @@ export default function QuadClashRegistrationForm() {
       </header>
 
       <form onSubmit={submitRegistration} className="space-y-5 p-4 sm:p-6">
-        <div className="grid grid-cols-1 gap-x-4 gap-y-4 min-[480px]:grid-cols-2">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           <label className="block text-[13px] font-extrabold tracking-wide text-slate-700">
             <span className="flex items-center gap-2">
               <span aria-hidden="true">👤</span> First Name
@@ -715,7 +715,7 @@ export default function QuadClashRegistrationForm() {
               className={inputClassName}
             />
           </label>
-          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700 min-[480px]:col-span-2">
+          <label className="col-span-2 block text-[13px] font-extrabold tracking-wide text-slate-700">
             <span className="flex items-center gap-2">
               <span aria-hidden="true" className="text-base">📱</span> WhatsApp Number
               <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
@@ -804,7 +804,7 @@ export default function QuadClashRegistrationForm() {
             invalid={invalidSelects.includes("bowling_style")}
             onValueChange={() => clearSelectError("bowling_style")}
           />
-          <div className="min-[480px]:col-span-2">
+          <div className="col-span-2">
             <div className="block text-[13px] font-extrabold tracking-wide text-slate-700">
               <span
                 id="player-photo-label"
