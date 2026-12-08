@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { countJerseyTeams } from "@/lib/jersey-options";
 
@@ -35,6 +35,7 @@ export default function QuadClashJerseyAdmin({ readOnly }: { readOnly: boolean }
   const [deleting, setDeleting] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(true);
   const [confirmation, setConfirmation] = useState<{ action: "payment" | "delete"; row: JerseyRequest } | null>(null);
+  const [expandedRows, setExpandedRows] = useState<string[]>([]);
   const confirmationDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -181,7 +182,66 @@ export default function QuadClashJerseyAdmin({ readOnly }: { readOnly: boolean }
       </div>
     </section>}
     {enabled !== null && (rows.length === 0 ? <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm font-semibold text-slate-500">No jersey requests yet.</p> :
-      <div role="region" aria-label="Jersey requests" tabIndex={0} className="overflow-x-auto rounded-xl border border-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"><table className="min-w-[1100px] w-full text-left text-sm"><thead className="bg-slate-100/80 text-slate-600"><tr>{["Reference", "Player", "Jersey name", "Team", "Size", "Option", "Amount", "Status", "Submitted", ...(!readOnly ? ["Action"] : [])].map((item) => <th className="px-4 py-3 font-bold" key={item}>{item}</th>)}</tr></thead><tbody>{rows.map((row) => <tr key={row.id} className="border-t border-slate-100 text-slate-700 hover:bg-slate-50">{[row.id, row.player_name, row.jersey_name, row.team, row.jersey_size, row.jersey_option, `₹${row.amount}`, paymentLabels[row.payment_status], new Date(row.created_at).toLocaleString("en-IN")].map((value, i) => <td className="px-4 py-3" key={i}>{value}</td>)}{!readOnly && <td className="px-4 py-3"><div className="flex gap-2">{row.payment_status === "pending" && row.payment_provider === "manual_qr" && <button type="button" disabled={confirming !== null || deleting !== null || refreshing} onClick={() => setConfirmation({ action: "payment", row })} className="whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 font-bold text-white hover:bg-emerald-700 disabled:opacity-50">{confirming === row.id ? "Saving..." : "Mark paid"}</button>}<button type="button" disabled={confirming !== null || deleting !== null || refreshing} onClick={() => setConfirmation({ action: "delete", row })} className="whitespace-nowrap rounded-lg bg-red-600 px-3 py-2 font-bold text-white hover:bg-red-700 disabled:opacity-50">{deleting === row.id ? "Deleting..." : "Delete"}</button></div></td>}</tr>)}</tbody></table></div>
+      <div role="region" aria-label="Jersey requests" tabIndex={0} className="overflow-x-auto rounded-xl border border-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">
+        <table className="w-full table-fixed text-left text-[10px] sm:min-w-[1100px] sm:table-auto sm:text-sm">
+          <thead className="bg-slate-100/80 text-slate-600"><tr>
+            {[
+              { label: "Reference", width: "w-[11%]" },
+              { label: "Player", width: "w-[15%]" },
+              { label: "Jersey name", hidden: true },
+              { label: "Team", width: "w-[19%]" },
+              { label: "Size", hidden: true },
+              { label: "Option", width: "w-[16%]" },
+              { label: "Amount", width: "w-[17%]" },
+              { label: "Status", hidden: true },
+              { label: "Submitted", hidden: true },
+              { label: "Action", width: "w-[22%]", hiddenOnDesktop: readOnly },
+            ].map(({ label, width, hidden, hiddenOnDesktop }) => <th key={label} className={`${hidden ? "hidden sm:table-cell" : ""} ${hiddenOnDesktop ? "sm:hidden" : ""} ${width ?? ""} px-0.5 py-3 font-bold [overflow-wrap:anywhere] sm:w-auto sm:px-4`}>
+              {label === "Reference" ? <><span className="sm:hidden">URL</span><span className="hidden sm:inline">Reference</span></> : label}
+            </th>)}
+          </tr></thead>
+          <tbody>{rows.map((row) => <Fragment key={row.id}><tr className="border-t border-slate-100 text-slate-700 hover:bg-slate-50">
+            <td className="px-0.5 py-3 sm:px-4">
+              <a href={`/tournaments/quadclash100/jerseyform?request=${encodeURIComponent(row.id)}`} target="_blank" rel="noopener noreferrer" aria-label={`Payment URL for ${row.player_name}`} className="font-bold text-orange-700 underline hover:text-orange-900"><span className="sm:hidden">URL</span><span className="hidden sm:inline">Payment URL</span></a>
+            </td>
+            {[
+              { value: row.player_name },
+              { value: row.jersey_name, hidden: true },
+              { value: row.team },
+              { value: row.jersey_size, hidden: true },
+              { value: row.jersey_option },
+              { value: `₹${row.amount}` },
+              { value: paymentLabels[row.payment_status], hidden: true },
+              { value: new Date(row.created_at).toLocaleString("en-IN"), hidden: true },
+            ].map(({ value, hidden }, i) => <td className={`${hidden ? "hidden sm:table-cell" : ""} px-0.5 py-3 [overflow-wrap:anywhere] sm:px-4`} key={i}>{value}</td>)}
+            <td className={`${readOnly ? "sm:hidden" : ""} px-0.5 py-3 sm:px-4`}><div className="grid grid-cols-2 gap-0.5 sm:flex sm:gap-2">
+              {!readOnly && row.payment_status === "pending" && row.payment_provider === "manual_qr" && <button type="button" aria-label={`${confirming === row.id ? "Saving payment" : "Mark paid"} for ${row.player_name}`} title="Mark paid" disabled={confirming !== null || deleting !== null || refreshing} onClick={() => setConfirmation({ action: "payment", row })} className="grid h-7 place-items-center rounded-lg bg-emerald-100 font-bold text-emerald-700 hover:bg-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:opacity-50 sm:h-9 sm:w-9">
+                <span aria-hidden="true" className="text-base">{confirming === row.id ? "…" : "₹"}</span>
+              </button>}
+              <button type="button" aria-label={`${expandedRows.includes(row.id) ? "Collapse" : "Expand"} details for ${row.player_name}`} aria-expanded={expandedRows.includes(row.id)} aria-controls={`jersey-details-${row.id}`} onClick={() => setExpandedRows((current) => current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id])} className="grid h-7 place-items-center rounded-lg border border-orange-200 bg-white text-lg font-bold leading-none text-orange-700 hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 sm:hidden">
+                <span aria-hidden="true">{expandedRows.includes(row.id) ? "−" : "+"}</span>
+              </button>
+              {!readOnly && <button type="button" aria-label={`${deleting === row.id ? "Deleting" : "Delete"} request for ${row.player_name}`} title="Delete" disabled={confirming !== null || deleting !== null || refreshing} onClick={() => setConfirmation({ action: "delete", row })} className="grid h-7 place-items-center rounded-lg bg-red-100 font-bold text-red-700 hover:bg-red-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-50 sm:h-9 sm:w-9">
+                {deleting === row.id ? <span aria-hidden="true" className="text-base">…</span> : <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>}
+              </button>}
+            </div></td>
+          </tr><tr id={`jersey-details-${row.id}`} className={`${expandedRows.includes(row.id) ? "" : "hidden"} sm:hidden`}><td colSpan={6} className="px-2 pb-2">
+            <div className="rounded-lg bg-slate-50 text-xs text-slate-700">
+              <dl className="grid grid-cols-2 gap-2 p-2">
+                {[
+                  ["Jersey name", row.jersey_name || "Not provided"],
+                  ["Size", row.jersey_size],
+                  ["Status", paymentLabels[row.payment_status]],
+                  ["Submitted", new Date(row.created_at).toLocaleString("en-IN")],
+                ].map(([label, value]) => <div key={label} className="min-w-0">
+                  <dt className="font-semibold text-slate-500">{label}</dt>
+                  <dd className="break-words font-bold text-slate-900">{value}</dd>
+                </div>)}
+              </dl>
+            </div>
+          </td></tr></Fragment>)}</tbody>
+        </table>
+      </div>
     )}
     <dialog
       ref={confirmationDialogRef}

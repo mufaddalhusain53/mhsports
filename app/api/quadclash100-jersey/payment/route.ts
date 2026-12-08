@@ -13,6 +13,15 @@ export async function GET(request: Request) {
       status: row.payment_status,
       amount: row.amount,
       manual,
+      playerName: manual && row.payment_status === "pending" ? row.player_name : undefined,
+      team: manual && row.payment_status === "pending" ? row.team : undefined,
+      details: {
+        playerName: row.player_name,
+        jerseyName: row.jersey_name,
+        team: row.team,
+        jerseySize: row.jersey_size,
+        jerseyOption: row.jersey_option,
+      },
       message: row.payment_status === "pending" && !manual
         ? "This is an earlier request. Contact the organizers before making another payment."
         : undefined,

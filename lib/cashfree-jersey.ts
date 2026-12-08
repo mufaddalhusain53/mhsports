@@ -6,6 +6,10 @@ import { hasPaidCashfreeOrder, validCashfreeLink, type CashfreeLink, type Cashfr
 export type JerseyRequest = {
   id: string;
   player_name: string;
+  jersey_name: string;
+  team: string;
+  jersey_size: string;
+  jersey_option: string;
   amount: number;
   payment_status: "not_collected" | "free" | "pending" | "paid";
   payment_provider: "cashfree_order" | "cashfree_link" | "manual_qr" | null;
@@ -44,7 +48,7 @@ async function requestCashfree<T>(path: string, init?: RequestInit, allowNotFoun
 
 export async function getJerseyRequest(id: string): Promise<JerseyRequest | null> {
   const { data, error } = await supabaseAdmin.from("qc100_jersey_requests")
-    .select("id,player_name,amount,payment_status,payment_provider").eq("id", id).maybeSingle();
+    .select("id,player_name,jersey_name,team,jersey_size,jersey_option,amount,payment_status,payment_provider").eq("id", id).maybeSingle();
   if (error) throw new Error(`Could not load jersey request: ${error.message}`);
   return data;
 }

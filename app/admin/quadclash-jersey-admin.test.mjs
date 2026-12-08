@@ -10,12 +10,13 @@ const code = ts.transpileModule(
   { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }
 ).outputText;
 
-function createAdmin(row) {
-  const states = [[row], "", true, false, null, null, false, null];
+function createAdmin(row, readOnly = false) {
+  const states = [[row], "", true, false, null, null, false, null, []];
   const refs = [];
   let stateIndex = 0;
   let refIndex = 0;
   const react = {
+    Fragment: "fragment",
     useState() {
       const index = stateIndex++;
       return [states[index], (value) => {
@@ -41,7 +42,7 @@ function createAdmin(row) {
   function render() {
     stateIndex = 0;
     refIndex = 0;
-    return exports.default({ readOnly: false });
+    return exports.default({ readOnly });
   }
   function find(node, predicate) {
     if (Array.isArray(node)) {
@@ -58,6 +59,46 @@ function createAdmin(row) {
   return { render, find, states };
 }
 
+test("references link to each jersey payment page without displaying the ID", () => {
+  for (const readOnly of [false, true]) {
+    const row = {
+      id: "cb03395b-34e9-4c80-a205-e62e3072c142", player_name: "Test Player", jersey_name: "",
+      team: "Strikers", jersey_size: "40", jersey_option: "1 Full", amount: 150,
+      payment_status: "pending", payment_provider: "manual_qr", created_at: "2026-01-01",
+    };
+    const admin = createAdmin(row, readOnly);
+    let tree = admin.render();
+    const link = admin.find(tree, (node) => node.type === "a" && node.props["aria-label"] === "Payment URL for Test Player");
+    assert.equal(link.props.href, `/tournaments/quadclash100/jerseyform?request=${row.id}`);
+    assert.equal(link.props.target, "_blank");
+    assert.equal(link.props.rel, "noopener noreferrer");
+    assert.ok(admin.find(link, (node) => node.props?.children === "URL" && node.props.className === "sm:hidden"));
+    assert.ok(admin.find(link, (node) => node.props?.children === "Payment URL" && node.props.className === "hidden sm:inline"));
+    assert.equal(admin.find(tree, (node) => node.props?.children === row.id), null);
+    const toggle = admin.find(tree, (node) => node.type === "button" && node.props["aria-label"] === "Expand details for Test Player");
+    assert.equal(toggle.props["aria-expanded"], false);
+    assert.match(toggle.props.className, /\bsm:hidden\b/);
+    if (!readOnly) {
+      const paid = admin.find(tree, (node) => node.type === "button" && node.props["aria-label"] === "Mark paid for Test Player");
+      const remove = admin.find(tree, (node) => node.type === "button" && node.props["aria-label"] === "Delete request for Test Player");
+      assert.doesNotMatch(paid.props.className, /\bsm:hidden\b/);
+      assert.doesNotMatch(remove.props.className, /\bsm:hidden\b/);
+      assert.ok(admin.find(paid, (node) => node.props?.children === "₹"));
+      assert.ok(admin.find(remove, (node) => node.type === "svg"));
+    }
+    toggle.props.onClick();
+    tree = admin.render();
+    const expanded = admin.find(tree, (node) => node.type === "tr" && node.props.id === `jersey-details-${row.id}`);
+    assert.match(expanded.props.className, /\bsm:hidden\b/);
+    assert.ok(admin.find(tree, (node) => node.type === "button" && node.props["aria-label"] === "Collapse details for Test Player" && node.props["aria-expanded"]));
+    for (const value of ["Not provided", "40", "Payment pending"]) {
+      assert.ok(admin.find(expanded, (node) => node.type === "dd" && node.props.children === value));
+    }
+    const detailCell = admin.find(tree, (node) => node.type === "td" && node.props.colSpan);
+    assert.equal(detailCell.props.colSpan, 6);
+  }
+});
+
 test("payment dialog cancels without a request and confirms the selected payment", async () => {
   const row = {
     id: "request-id", player_name: "Test Player", jersey_name: "Test", team: "Strikers",
@@ -73,7 +114,7 @@ test("payment dialog cancels without a request and confirms the selected payment
   };
   try {
     let tree = admin.render();
-    const button = (text) => admin.find(tree, (node) => node.type === "button" && node.props.children === text);
+    const button = (text) => admin.find(tree, (node) => node.type === "button" && (node.props.children === text || node.props["aria-label"] === `${text} for Test Player`));
     button("Mark paid").props.onClick();
     tree = admin.render();
     const dialog = admin.find(tree, (node) => node.type === "dialog");
@@ -113,7 +154,7 @@ test("delete dialog retains the warning and only deletes after confirmation", as
   };
   try {
     let tree = admin.render();
-    const button = (text) => admin.find(tree, (node) => node.type === "button" && node.props.children === text);
+    const button = (text) => admin.find(tree, (node) => node.type === "button" && (node.props.children === text || (text === "Delete" && node.props["aria-label"] === "Delete request for Delete Player")));
     button("Delete").props.onClick();
     tree = admin.render();
     const dialog = admin.find(tree, (node) => node.type === "dialog");

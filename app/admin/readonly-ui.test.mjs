@@ -78,13 +78,18 @@ test("view-only player list keeps details and export but hides changes", () => {
   assert.match(viewer, />More<\/span>/);
   const playerRow = admin.match(/<tr class="align-middle[^"]*">([\s\S]*?)<\/tr>/);
   assert.ok(playerRow);
-  assert.match(playerRow[1], />Mark as Inactive<\/button>/);
+  assert.match(playerRow[1], /aria-label="Test Player: Available for auction\. Mark as Inactive"/);
   assert.doesNotMatch(playerRow[1], />Available<\/div>|>Inactive<\/div>/);
   assert.match(viewer, /Download Excel/);
-  assert.doesNotMatch(viewer, /Disable Registration|Mark Inactive|Delete registration for/);
+  assert.doesNotMatch(viewer, /Disable Registration|Mark as Inactive|Mark as Available|Delete registration for/);
   assert.match(admin, /Disable Registration/);
   assert.match(admin, /Mark as Inactive/);
   assert.match(admin, /Delete registration for Test Player/);
+  const mobileRow = admin.match(/<article[\s\S]*?<\/article>/)?.[0];
+  assert.ok(mobileRow);
+  assert.match(mobileRow, /aria-label="Delete registration for Test Player"/);
+  assert.ok(mobileRow.indexOf("Delete registration for Test Player") < mobileRow.indexOf("Expand details for Test Player"));
+  assert.ok(mobileRow.indexOf("Mark as Inactive") < mobileRow.indexOf("Expand details for Test Player"));
 
   const expandedState = [
     true, [player], "", false, false, null, null, "", null, [player.id],
@@ -108,7 +113,7 @@ test("view-only player list keeps details and export but hides changes", () => {
     unavailableState,
     false
   );
-  assert.match(unavailableAdmin, />Mark as Available<\/button>/);
+  assert.match(unavailableAdmin, /aria-label="Test Player: Inactive\. Mark as Available"/);
 });
 
 test("view-only jersey list keeps details and export but hides changes", () => {
@@ -118,14 +123,14 @@ test("view-only jersey list keeps details and export but hides changes", () => {
     amount: 150, payment_status: "pending", payment_provider: "manual_qr",
     created_at: "2026-01-01",
   };
-  const state = [[row], "", true, false, null, null, false];
+  const state = [[row], "", true, false, null, null, false, null, []];
   const viewer = renderComponent("./quadclash-jersey-admin.tsx", state, true);
   const admin = renderComponent("./quadclash-jersey-admin.tsx", state, false);
   assert.match(viewer, /Test Player/);
   assert.match(viewer, /Payment pending/);
   assert.match(viewer, /Export Excel/);
-  assert.doesNotMatch(viewer, /Disable Jersey Form|Mark paid|>Delete</);
+  assert.doesNotMatch(viewer, /Disable Jersey Form|Mark paid|Delete request for/);
   assert.match(admin, /Disable Jersey Form/);
   assert.match(admin, /Mark paid/);
-  assert.match(admin, />Delete</);
+  assert.match(admin, /Delete request for Test Player/);
 });

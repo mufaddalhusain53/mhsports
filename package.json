@@ -13,6 +13,7 @@
     "jose": "^6.2.12",
     "next": "16.4.6",
     "pdfjs-dist": "^6.4.299",
+    "qrcode-generator": "^2.0.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tesseract.js": "^7.0.0",
@@ -25,6 +26,8 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.0",
+    "jsqr": "^1.4.0",
+    "omggif": "^1.0.10",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

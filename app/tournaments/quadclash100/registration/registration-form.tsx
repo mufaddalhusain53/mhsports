@@ -58,7 +58,7 @@ const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
 // Leave headroom below Vercel's 4.5 MB request-body limit.
 const MAX_REQUEST_SIZE = 4_400_000;
 const inputClassName =
-  "mt-1.5 h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 font-normal text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-fuchsia-500 focus:ring-4 focus:ring-fuchsia-100";
+  "registration-typing-field mt-1.5 h-11 w-full rounded-2xl border border-slate-200 bg-white px-3 text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-fuchsia-500 focus:ring-4 focus:ring-fuchsia-100 sm:px-4";
 
 const fieldErrorMessages: Record<string, string> = {
   first_name: "Please enter your first name.",
@@ -599,7 +599,7 @@ export default function QuadClashRegistrationForm({
                 aria-invalid={Boolean(fieldErrors.phone_number) || undefined}
                 aria-describedby={fieldErrors.phone_number ? "phone-error" : undefined}
                 onChange={handleNumericInput}
-                className="min-w-0 flex-1 bg-transparent px-1.5 text-[13px] font-normal text-slate-900 outline-none sm:px-4 sm:text-base"
+                className="registration-typing-field min-w-0 flex-1 bg-transparent px-1.5 text-slate-900 outline-none sm:px-4"
               />
             </span>
             <RegistrationError id="phone-error" message={fieldErrors.phone_number} />

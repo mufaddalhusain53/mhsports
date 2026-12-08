@@ -88,3 +88,28 @@ test("two full sleeves can be submitted without a jersey name", async () => {
   assert.deepEqual(await response.json(), { success: true, amount: 800, status: "pending" });
   assert.equal(handler.saved().jersey_name, "");
 });
+
+test("payment status returns jersey details for pending and paid requests", async () => {
+  const paymentCode = ts.transpileModule(
+    readFileSync(new URL("./payment/route.ts", import.meta.url), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS } }
+  ).outputText;
+  let row = { player_name: "Test Player", jersey_name: "", team: "Strikers", jersey_size: "40", jersey_option: "1 Full", payment_status: "pending", payment_provider: "manual_qr", amount: 150 };
+  const jerseyDetails = { playerName: "Test Player", jerseyName: "", team: "Strikers", jerseySize: "40", jerseyOption: "1 Full" };
+  const exports = {};
+  new Function("require", "exports", paymentCode)((name) => {
+    if (name === "next/server") return { NextResponse: Response };
+    if (name === "@/lib/cashfree-jersey") return { getJerseyRequest: async () => row };
+    if (name === "@/lib/jersey-options") return require("../../../lib/jersey-options.ts");
+    throw new Error(`Unexpected dependency: ${name}`);
+  }, exports);
+  const url = `http://localhost/api/quadclash100-jersey/payment?request=${details.id}`;
+  let response = await exports.GET(new Request(url));
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.deepEqual(await response.json(), {
+    status: "pending", amount: 150, manual: true, playerName: "Test Player", team: "Strikers", details: jerseyDetails,
+  });
+  row = { ...row, payment_status: "paid" };
+  response = await exports.GET(new Request(url));
+  assert.deepEqual(await response.json(), { status: "paid", amount: 150, manual: true, details: jerseyDetails });
+});

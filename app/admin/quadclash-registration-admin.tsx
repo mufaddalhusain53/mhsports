@@ -20,6 +20,35 @@ type RegisteredPlayer = {
   created_at: string;
 };
 
+function DeleteIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>;
+}
+
+function AuctionAvailabilityButton({ player, disabled, saving, onToggle }: {
+  player: RegisteredPlayer;
+  disabled: boolean;
+  saving: boolean;
+  onToggle: () => void;
+}) {
+  const action = player.auction_available ? "Mark as Inactive" : "Mark as Available";
+  const status = player.auction_available ? "Available for auction" : "Inactive";
+  return <button
+    type="button"
+    aria-label={`${player.first_name} ${player.last_name}: ${status}. ${action}`}
+    title={`${status} — ${action}`}
+    onClick={onToggle}
+    disabled={disabled}
+    className={`grid size-9 shrink-0 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:cursor-not-allowed disabled:opacity-50 ${
+      player.auction_available ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200" : "bg-slate-200 text-slate-600 hover:bg-slate-300"
+    }`}
+  >
+    {saving ? <span aria-hidden="true">…</span> : <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-5">
+      <circle cx="12" cy="12" r="9" />
+      {player.auction_available ? <path d="m8 12 2.5 2.5L16 9" /> : <path d="m8.5 8.5 7 7" />}
+    </svg>}
+  </button>;
+}
+
 function downloadPlayerExcel(players: RegisteredPlayer[]) {
   const rows = players.map((player, index) => ({
     "Player Number": index + 1,
@@ -75,7 +104,9 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
   const [status, setStatus] = useState("");
   const [previewingPhoto, setPreviewingPhoto] = useState<RegisteredPlayer | null>(null);
   const [expandedPlayerIds, setExpandedPlayerIds] = useState<number[]>([]);
+  const [playerToDelete, setPlayerToDelete] = useState<RegisteredPlayer | null>(null);
   const photoDialogRef = useRef<HTMLDialogElement>(null);
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
   const filteredPlayers = players.filter((player) =>
     `${player.first_name} ${player.last_name}`
       .toLowerCase()
@@ -91,9 +122,19 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
     if (previewingPhoto && dialog && !dialog.open) dialog.showModal();
   }, [previewingPhoto]);
 
+  useEffect(() => {
+    const dialog = deleteDialogRef.current;
+    if (playerToDelete && dialog && !dialog.open) dialog.showModal();
+  }, [playerToDelete]);
+
   function closePhotoPreview() {
     if (photoDialogRef.current?.open) photoDialogRef.current.close();
     setPreviewingPhoto(null);
+  }
+
+  function closeDeleteDialog() {
+    if (deleteDialogRef.current?.open) deleteDialogRef.current.close();
+    setPlayerToDelete(null);
   }
 
   function togglePlayerDetails(playerId: number) {
@@ -227,10 +268,6 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
   }
 
   async function deletePlayer(player: RegisteredPlayer) {
-    if (!window.confirm(
-      `Permanently delete the registration and photo for ${player.first_name} ${player.last_name}? This cannot be undone.`
-    )) return;
-
     setDeletingPlayerId(player.id);
     setStatus("");
     try {
@@ -400,7 +437,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
               <div className="min-w-0 flex-1">
                 <p className="truncate">Player / Number</p>
               </div>
-              <span className="w-9 shrink-0 text-center text-[9px]">More</span>
+              <span className={`${readOnly ? "w-9" : "min-[400px]:w-[124px]"} shrink-0 text-center text-[9px]`}>{readOnly ? "More" : "Actions"}</span>
             </div>
             {filteredPlayers.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-slate-500">
@@ -423,7 +460,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
                 );
                 return (
                   <article key={player.id} className="bg-white">
-                    <div className="flex min-w-0 items-center gap-2.5 px-3 py-3">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-3">
                       <span className="w-4 shrink-0 text-xs font-semibold text-slate-500">
                         {index + 1}
                       </span>
@@ -449,7 +486,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
                           className="h-10 w-10 shrink-0 rounded-full bg-slate-100 ring-1 ring-slate-200"
                         />
                       )}
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-20 flex-1">
                         <p className="break-words text-sm font-bold leading-tight text-slate-900">
                           {player.first_name} {player.last_name}
                         </p>
@@ -458,18 +495,37 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
                           {player.phone_number}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        aria-label={`${detailsExpanded ? "Collapse" : "Expand"} details for ${player.first_name} ${player.last_name}`}
-                        aria-expanded={detailsExpanded}
-                        aria-controls={`player-details-${player.id}`}
-                        onClick={() => togglePlayerDetails(player.id)}
-                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-orange-200 bg-white text-lg font-bold leading-none text-orange-700 shadow-sm transition hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
-                      >
-                        <span aria-hidden="true">
-                          {detailsExpanded ? "−" : "+"}
-                        </span>
-                      </button>
+                      <div className="ml-auto flex shrink-0 items-center gap-2">
+                        {!readOnly && <button
+                          type="button"
+                          onClick={() => setPlayerToDelete(player)}
+                          disabled={updatingPlayerId !== null || deletingPlayerId !== null}
+                          aria-label={`Delete registration for ${player.first_name} ${player.last_name}`}
+                          aria-haspopup="dialog"
+                          title="Delete registration"
+                          className="grid size-9 place-items-center rounded-lg bg-red-100 font-bold text-red-700 hover:bg-red-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {deletingPlayerId === player.id ? <span aria-hidden="true">…</span> : <DeleteIcon />}
+                        </button>}
+                        {!readOnly && <AuctionAvailabilityButton
+                          player={player}
+                          disabled={updatingPlayerId !== null || deletingPlayerId !== null}
+                          saving={updatingPlayerId === player.id}
+                          onToggle={() => void updateAuctionAvailability(player)}
+                        />}
+                        <button
+                          type="button"
+                          aria-label={`${detailsExpanded ? "Collapse" : "Expand"} details for ${player.first_name} ${player.last_name}`}
+                          aria-expanded={detailsExpanded}
+                          aria-controls={`player-details-${player.id}`}
+                          onClick={() => togglePlayerDetails(player.id)}
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-orange-200 bg-white text-lg font-bold leading-none text-orange-700 shadow-sm transition hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+                        >
+                          <span aria-hidden="true">
+                            {detailsExpanded ? "−" : "+"}
+                          </span>
+                        </button>
+                      </div>
                     </div>
                     {detailsExpanded && (
                       <div
@@ -506,35 +562,6 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
                             <dd className="mt-1 font-semibold text-slate-800">{registeredAt}</dd>
                           </div>
                         </dl>
-                        {!readOnly && (
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => void updateAuctionAvailability(player)}
-                              disabled={updatingPlayerId !== null || deletingPlayerId !== null}
-                              className={`inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 ${
-                                player.auction_available
-                                  ? "bg-slate-600 hover:bg-slate-700"
-                                  : "bg-emerald-600 hover:bg-emerald-700"
-                              }`}
-                            >
-                              {updatingPlayerId === player.id
-                                ? "Saving…"
-                                : player.auction_available
-                                  ? "Mark as Inactive"
-                                  : "Mark as Available"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void deletePlayer(player)}
-                              disabled={updatingPlayerId !== null || deletingPlayerId !== null}
-                              aria-label={`Delete registration for ${player.first_name} ${player.last_name}`}
-                              className="min-h-10 rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                              {deletingPlayerId === player.id ? "Deleting…" : "Delete"}
-                            </button>
-                          </div>
-                        )}
                       </div>
                     )}
                   </article>
@@ -668,22 +695,12 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
                           {player.role}
                         </td>
                         <td className="px-2 py-2 2xl:px-3 2xl:py-3">
-                          {!readOnly && <button
-                            type="button"
-                            onClick={() => void updateAuctionAvailability(player)}
+                          {!readOnly && <AuctionAvailabilityButton
+                            player={player}
                             disabled={updatingPlayerId !== null || deletingPlayerId !== null}
-                            className={`inline-flex items-center justify-center whitespace-nowrap rounded-lg px-2 py-1.5 text-[10px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 lg:text-[11px] ${
-                              player.auction_available
-                                ? "bg-slate-600 hover:bg-slate-700"
-                                : "bg-emerald-600 hover:bg-emerald-700"
-                            }`}
-                          >
-                            {updatingPlayerId === player.id
-                              ? "Saving…"
-                              : player.auction_available
-                                ? "Mark as Inactive"
-                                : "Mark as Available"}
-                          </button>}
+                            saving={updatingPlayerId === player.id}
+                            onToggle={() => void updateAuctionAvailability(player)}
+                          />}
                           {readOnly && (
                             <span className={`whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-bold ${
                               player.auction_available
@@ -697,12 +714,14 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
                         {!readOnly && <td className="px-2 py-2 2xl:px-3 2xl:py-3">
                           <button
                             type="button"
-                            onClick={() => void deletePlayer(player)}
+                            onClick={() => setPlayerToDelete(player)}
                             disabled={updatingPlayerId !== null || deletingPlayerId !== null}
                             aria-label={`Delete registration for ${player.first_name} ${player.last_name}`}
-                            className="whitespace-nowrap rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            aria-haspopup="dialog"
+                            title="Delete registration"
+                            className="grid size-9 place-items-center rounded-lg bg-red-100 font-bold text-red-700 hover:bg-red-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                           >
-                            {deletingPlayerId === player.id ? "Deleting…" : "Delete"}
+                            {deletingPlayerId === player.id ? <span aria-hidden="true">…</span> : <DeleteIcon />}
                           </button>
                         </td>}
                     </tr>
@@ -747,6 +766,35 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
           </div>
         </div>
       )}
+
+      <dialog
+        ref={deleteDialogRef}
+        aria-labelledby="delete-registration-title"
+        aria-describedby="delete-registration-description"
+        onCancel={(event) => {
+          event.preventDefault();
+          closeDeleteDialog();
+        }}
+        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-3xl border-0 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60"
+      >
+        {playerToDelete && (
+          <div className="p-6 sm:p-7">
+            <div aria-hidden="true" className="grid size-12 place-items-center rounded-2xl bg-red-100 text-xl font-black text-red-700">!</div>
+            <h2 id="delete-registration-title" className="mt-4 text-xl font-black tracking-tight">Delete Registration</h2>
+            <p id="delete-registration-description" className="mt-2 text-sm leading-6 text-slate-600">
+              Permanently delete the registration and photo for <strong className="break-words text-slate-900">{playerToDelete.first_name} {playerToDelete.last_name}</strong>? This cannot be undone.
+            </p>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" autoFocus onClick={closeDeleteDialog} className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">Cancel</button>
+              <button type="button" onClick={() => {
+                const player = playerToDelete;
+                closeDeleteDialog();
+                void deletePlayer(player);
+              }} className="rounded-xl bg-red-700 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700">Delete Registration</button>
+            </div>
+          </div>
+        )}
+      </dialog>
 
       <dialog
         ref={photoDialogRef}

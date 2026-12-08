@@ -2,16 +2,21 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
+import qrcode from "qrcode-generator";
 import { jerseyOptions, jerseySizes, jerseyTeams } from "@/lib/jersey-options";
 import { beyondBoundariesWhatsAppUrl } from "@/lib/beyond-boundaries-contact";
 import SelectField from "../registration-select";
 import RegistrationError from "../registration/registration-error";
 import TournamentLogo from "../../../components/TournamentLogo";
 
-const fieldClass = "mt-2 h-12 w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3 font-normal outline-none transition focus:border-fuchsia-500 focus:bg-white focus:ring-2 focus:ring-fuchsia-100";
+const fieldClass = "registration-typing-field mt-2 h-12 w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3 text-slate-900 outline-none transition focus:border-fuchsia-500 focus:bg-white focus:ring-2 focus:ring-fuchsia-100";
 const jerseyOptionValues = jerseyOptions.map((item) => item.value);
 const jerseyOptionLabels = Object.fromEntries(jerseyOptions.map((item) => [item.value, `${item.value} — ₹${item.price}`]));
 const jerseyUpiId = "mohsinboi@ybl";
+const jerseyUpiPaymentUrl = (amount: number, playerName: string, team: string) => `upi://pay?${new URLSearchParams({
+  pa: jerseyUpiId, pn: "MOHSIN SHABBIR POCKETWALA", mc: "0000", mode: "02", purpose: "00", am: String(amount), cu: "INR",
+  ...(playerName.trim() && team ? { tn: `${playerName.trim()} (${team})` } : {}),
+}).toString().replace(/\+/g, "%20")}`;
 const halfSleeveImage = "/quadclash100/jersey-half-sleeve.webp";
 const fullSleeveImage = "/quadclash100/jersey-full-sleeve.webp";
 const jerseyCharges = [
@@ -22,56 +27,43 @@ const jerseyCharges = [
   { label: "2 Full Sleeves", price: "₹800", images: [fullSleeveImage, fullSleeveImage] },
 ];
 
+type JerseyDetails = {
+  playerName: string;
+  jerseyName: string;
+  team: string;
+  jerseySize: string;
+  jerseyOption: string;
+};
+
 type Payment = {
   status: "free" | "pending" | "paid" | "not_collected";
   amount: number;
   manual?: boolean;
   message?: string;
+  playerName: string;
+  team: string;
+  details: JerseyDetails;
 };
 
-function PaymentQr() {
-  const [copyStatus, setCopyStatus] = useState("");
-  const copied = copyStatus === "UPI ID copied.";
-
-  async function copyUpiId() {
-    try {
-      if (!navigator.clipboard) throw new Error("Clipboard unavailable");
-      await navigator.clipboard.writeText(jerseyUpiId);
-      setCopyStatus("UPI ID copied.");
-    } catch {
-      setCopyStatus("Unable to copy. Please select and copy the UPI ID.");
-    }
-  }
+function PaymentQr({ amount, playerName, team }: { amount: number; playerName: string; team: string }) {
+  const paymentUrl = jerseyUpiPaymentUrl(amount, playerName, team);
+  const qr = qrcode(0, "M");
+  qr.addData(paymentUrl);
+  qr.make();
+  const qrImage = qr.createDataURL(8, 32);
 
   return <>
-    <Image src="/quadclash100/jersey-payment-qr.jpg?v=2" alt="PhonePe payment QR code" width={838} height={702} unoptimized className="h-auto w-full max-w-sm rounded-xl border border-slate-200 bg-white" />
-    <div className="max-w-sm rounded-xl border border-fuchsia-100 bg-white p-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="select-all break-all text-sm font-bold text-slate-900">{jerseyUpiId}</span>
-          <button type="button" aria-label={copied ? "UPI ID copied. Copy again" : "Copy UPI ID"} title={copied ? "Copied" : "Copy UPI ID"} onClick={() => void copyUpiId()} className={`grid size-10 shrink-0 place-items-center rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-700 ${copied ? "border-emerald-200 text-emerald-700" : "border-fuchsia-200 text-fuchsia-800 hover:bg-fuchsia-50"}`}>
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
-              {copied ? <path d="m5 12 4 4L19 6" /> : <>
-                <rect x="8" y="7" width="11" height="13" rx="2" />
-                <path d="M16 7V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1" />
-              </>}
-            </svg>
-          </button>
-        </div>
-        <a href="/quadclash100/jersey-payment-qr.jpg?v=2" download aria-label="Download QR code" title="Download QR code" className="grid size-10 shrink-0 place-items-center rounded-lg border border-fuchsia-200 text-fuchsia-800 hover:bg-fuchsia-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-700">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
-            <path d="M12 3v12m-4-4 4 4 4-4" />
-            <path d="M5 17v3h14v-3" />
-          </svg>
-        </a>
-      </div>
-      <p role="status" className={copyStatus && !copied ? "mt-1 text-xs text-slate-600" : "sr-only"}>{copyStatus}</p>
-    </div>
+    <a href={paymentUrl} aria-label={`Pay ₹${amount} with UPI`} className="inline-flex items-center justify-center rounded-xl bg-fuchsia-700 px-5 py-3 font-black text-white shadow-sm transition hover:bg-fuchsia-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-700">
+      Pay with UPI · ₹{amount}
+    </a>
+    <Image src={qrImage} alt={`UPI payment QR code for ₹${amount}`} width={256} height={256} unoptimized className="h-auto w-full max-w-64 rounded-xl border border-slate-200 bg-white" />
   </>;
 }
 
 export default function JerseyForm() {
   const submissionId = useRef<string | null>(null);
+  const paymentPanel = useRef<HTMLDivElement>(null);
+  const showPaymentAfterSubmit = useRef(false);
   const [option, setOption] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -88,6 +80,13 @@ export default function JerseyForm() {
       const response = await fetch(`/api/quadclash100-jersey/payment?request=${encodeURIComponent(id)}`, { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
+      if (data.status === "pending" && data.manual && (typeof data.playerName !== "string" || !data.playerName.trim() || typeof data.team !== "string" || !data.team)) {
+        throw new Error("Could not load the player and team for this payment. Please try again.");
+      }
+      if (!data.details || typeof data.details.playerName !== "string" || typeof data.details.jerseyName !== "string" ||
+        typeof data.details.team !== "string" || typeof data.details.jerseySize !== "string" || typeof data.details.jerseyOption !== "string") {
+        throw new Error("Could not load the jersey details. Please try again.");
+      }
       setPayment(data);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not check the payment. Please try again.");
@@ -118,17 +117,34 @@ export default function JerseyForm() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (requestId && showPaymentAfterSubmit.current && paymentPanel.current) {
+      showPaymentAfterSubmit.current = false;
+      paymentPanel.current.scrollIntoView({ block: "start" });
+      paymentPanel.current.focus({ preventScroll: true });
+    }
+  }, [requestId]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const submittedPlayerName = form.get("player_name");
+    const submittedTeam = form.get("team");
+    const submittedJerseyName = form.get("jersey_name");
+    const submittedSize = form.get("jersey_size");
+    const submittedOption = form.get("jersey_option");
     const id = submissionId.current ?? crypto.randomUUID();
     submissionId.current = id;
     setBusy(true);
     setMessage("");
     try {
+      if (typeof submittedPlayerName !== "string" || typeof submittedTeam !== "string" ||
+        typeof submittedJerseyName !== "string" || typeof submittedSize !== "string" || typeof submittedOption !== "string") {
+        throw new Error("Could not read the jersey details. Please try again.");
+      }
       const response = await fetch("/api/quadclash100-jersey", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, player_name: form.get("player_name"), jersey_name: form.get("jersey_name"), team: form.get("team"), jersey_size: form.get("jersey_size"), jersey_option: form.get("jersey_option") }),
+        body: JSON.stringify({ id, player_name: submittedPlayerName, jersey_name: submittedJerseyName, team: submittedTeam, jersey_size: submittedSize, jersey_option: submittedOption }),
       });
       const result = await response.json();
       if (response.status === 403) {
@@ -138,11 +154,16 @@ export default function JerseyForm() {
       }
       if (!response.ok) throw new Error(result.error);
       submissionId.current = null;
+      showPaymentAfterSubmit.current = result.status === "pending";
       setRequestId(id);
       const url = new URL(window.location.href);
       url.searchParams.set("request", id);
       window.history.replaceState(null, "", url);
-      setPayment({ status: result.status, amount: result.amount, manual: result.amount > 0 });
+      setPayment({
+        status: result.status, amount: result.amount, manual: result.amount > 0,
+        playerName: submittedPlayerName.trim(), team: submittedTeam,
+        details: { playerName: submittedPlayerName.trim(), jerseyName: submittedJerseyName.trim(), team: submittedTeam, jerseySize: submittedSize, jerseyOption: submittedOption },
+      });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not submit the form. Please try again.");
     } finally { setBusy(false); }
@@ -185,15 +206,14 @@ export default function JerseyForm() {
         </li>
       ))}
     </ul>
-    {requestId && <div className="mt-5 space-y-3 rounded-2xl border border-fuchsia-100 bg-fuchsia-50 p-4" aria-live="polite">
+    {requestId && <div ref={paymentPanel} tabIndex={-1} className="mt-5 space-y-3 rounded-2xl border border-fuchsia-100 bg-fuchsia-50 p-4" aria-live="polite">
       {payment?.status === "free" && <p className="font-bold text-emerald-700">Jersey details submitted successfully. No payment is required.</p>}
       {payment?.status === "paid" && <p className="font-bold text-emerald-700">Payment confirmed. Your jersey request is complete.</p>}
       {payment?.status === "not_collected" && <p className="font-bold text-slate-700">This earlier request did not collect payment online.</p>}
       {payment?.status === "pending" && <p className="font-bold text-slate-800">Payment pending: ₹{payment.amount}. Your request is not yet confirmed.</p>}
       {payment?.message && <p className="text-sm text-slate-700">{payment.message}</p>}
       {payment?.status === "pending" && payment.manual && <div className="space-y-3">
-        <p className="text-sm text-slate-700">Pay exactly ₹{payment.amount} using the QR code or UPI ID. Then send the payment screenshot and the request reference below on WhatsApp.</p>
-        <PaymentQr />
+        <PaymentQr amount={payment.amount} playerName={payment.playerName} team={payment.team} />
         <p className="break-all text-sm text-slate-700">Request reference: <strong>{requestId}</strong></p>
         <a href={beyondBoundariesWhatsAppUrl("Hi,\nI have made payment towards the jersey modification, please approve my request.")} target="_blank" rel="noopener noreferrer" aria-label="Payment Confirmation via WhatsApp" className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 font-black text-white hover:bg-emerald-700">
           Payment Confirmation
@@ -217,9 +237,25 @@ export default function JerseyForm() {
         setOption("");
       }} className="block rounded-xl border border-fuchsia-500 px-4 py-2 text-sm font-bold text-fuchsia-800">Submit another request</button>}
     </div>}
+    {requestId && payment?.details && <section aria-labelledby="jersey-summary-title" className="mt-6 border-t border-slate-100 pt-6">
+      <h3 id="jersey-summary-title" className="text-xl font-black text-slate-900">Your jersey details</h3>
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:gap-5">
+        {[
+          ["Player Name", payment.details.playerName],
+          ["Selected Team", payment.details.team],
+          ["Name on Jersey", payment.details.jerseyName || "Not provided"],
+          ["Jersey Size", payment.details.jerseySize],
+          ["Jersey Choice", payment.details.jerseyOption],
+          ["Amount", `₹${payment.amount}`],
+        ].map(([label, value]) => <div key={label} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <dt className="text-xs font-bold text-slate-500">{label}</dt>
+          <dd className="mt-1 break-words font-bold text-slate-900">{value}</dd>
+        </div>)}
+      </dl>
+    </section>}
     {message && <p role="alert" className="mt-4 text-sm font-semibold text-red-700">{message}</p>}
-    <form key={requestId ?? "new"} onSubmit={submit} className="mt-6 space-y-5">
-      <fieldset disabled={busy || !!requestId || formEnabled !== true} className="space-y-3 disabled:opacity-60 sm:space-y-5">
+    {!requestId && <form onSubmit={submit} className="mt-6 space-y-5">
+      <fieldset disabled={busy || formEnabled !== true} className="space-y-3 disabled:opacity-60 sm:space-y-5">
       <div className="border-t border-slate-100 pt-6">
         <h3 className="text-xl font-black text-slate-900">Your jersey details</h3>
       </div>
@@ -259,12 +295,8 @@ export default function JerseyForm() {
         </div>
       </div>
       {selected && <p className="rounded-xl border border-fuchsia-100 bg-fuchsia-50 p-4 font-bold text-fuchsia-900">Amount payable: ₹{selected.price}</p>}
-      {selected && selected.price > 0 && !requestId && <div className="space-y-3">
-        <p className="text-sm text-slate-700">Submit your jersey details first, then pay ₹{selected.price} using the QR code or UPI ID.</p>
-        <PaymentQr />
-      </div>}
-      <button type="submit" disabled={busy} className="w-full rounded-xl bg-gradient-to-r from-indigo-700 to-fuchsia-700 px-6 py-3.5 font-black text-white shadow-md transition hover:from-indigo-800 hover:to-fuchsia-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-700 disabled:opacity-50 sm:w-auto">{busy ? "Saving..." : "Submit Jersey Details"}</button>
+      <button type="submit" disabled={busy} className="w-full rounded-xl bg-gradient-to-r from-indigo-700 to-fuchsia-700 px-6 py-3.5 font-black text-white shadow-md transition hover:from-indigo-800 hover:to-fuchsia-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-700 disabled:opacity-50 sm:w-auto">{busy ? "Saving..." : selected && selected.price > 0 ? "Proceed To Payment" : "Submit Jersey Details"}</button>
       </fieldset>
-    </form>
+    </form>}
   </section>;
 }

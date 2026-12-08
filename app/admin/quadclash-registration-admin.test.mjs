@@ -44,3 +44,114 @@ test("registration export matches the auction template and retains remaining det
   assert.equal(rows[2][10], "Yes");
   assert.equal(rows[2][12], "Available for auction");
 });
+
+test("availability icons toggle the player and delete icons require confirmation", async () => {
+  const player = {
+    id: 42, first_name: "Test", last_name: "Player", phone_number: "1234567890",
+    age: 24, its_id: "12345678", season1_team: "Team A", role: "Batter",
+    batting_style: "Right", bowling_style: "Spin", photo_url: "",
+    auction_available: true, created_at: "2026-01-01",
+  };
+  const states = [true, [player], "", false, false, null, null, "", null, [], null];
+  let stateIndex = 0;
+  const react = {
+    Fragment: "fragment",
+    useState() {
+      const index = stateIndex++;
+      return [states[index], (value) => {
+        states[index] = typeof value === "function" ? value(states[index]) : value;
+      }];
+    },
+    useRef() { return { current: null }; },
+    useEffect() {},
+  };
+  const element = (type, props) => ({ type, props: props ?? {} });
+  const exports = {};
+  new Function("require", "exports", code)((name) => {
+    if (name === "react") return react;
+    if (name === "react/jsx-runtime") return { jsx: element, jsxs: element };
+    if (name === "@/app/components/AuctionImage") return {};
+    if (name === "xlsx") return xlsx;
+    throw new Error(`Unexpected dependency: ${name}`);
+  }, exports);
+  const render = () => {
+    stateIndex = 0;
+    return exports.default({ readOnly: false });
+  };
+  function find(node, predicate) {
+    if (Array.isArray(node)) {
+      for (const child of node) {
+        const found = find(child, predicate);
+        if (found) return found;
+      }
+      return null;
+    }
+    if (!node || typeof node !== "object") return null;
+    if (predicate(node)) return node;
+    return find(node.props?.children, predicate);
+  }
+  const requests = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
+    return { ok: true, json: async () => ({ auctionAvailable: JSON.parse(options.body).auctionAvailable }) };
+  };
+  try {
+    let tree = render();
+    const availabilityButton = () => {
+      const component = find(tree, (node) => typeof node.type === "function" && node.type.name === "AuctionAvailabilityButton");
+      return component.type(component.props);
+    };
+    const deleteButton = () => find(tree, (node) => node.type === "button" && node.props["aria-label"] === "Delete registration for Test Player");
+    const dialog = () => find(tree, (node) => node.type === "dialog" && node.props["aria-labelledby"] === "delete-registration-title");
+    const button = (text) => find(dialog(), (node) => node.type === "button" && node.props.children === text);
+
+    assert.match(availabilityButton().props["aria-label"], /Available for auction\. Mark as Inactive/);
+    availabilityButton().props.onClick();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(JSON.parse(requests[0].options.body), { playerId: 42, auctionAvailable: false });
+    tree = render();
+    assert.match(availabilityButton().props["aria-label"], /Inactive\. Mark as Available/);
+    availabilityButton().props.onClick();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(JSON.parse(requests[1].options.body), { playerId: 42, auctionAvailable: true });
+    requests.length = 0;
+    tree = render();
+
+    const mobileRow = find(tree, (node) => node.type === "article");
+    assert.ok(find(mobileRow, (node) => node.type === "button" && node.props["aria-label"] === "Delete registration for Test Player"));
+    assert.equal(find(mobileRow, (node) => node.props?.id === "player-details-42"), null);
+    assert.equal(deleteButton().props["aria-haspopup"], "dialog");
+    assert.equal(deleteButton().props.children.type.name, "DeleteIcon");
+    deleteButton().props.onClick();
+    tree = render();
+    assert.ok(find(dialog(), (node) => node.type === "strong" && node.props.children.join("") === "Test Player"));
+    button("Cancel").props.onClick();
+    assert.equal(states[10], null);
+    assert.equal(requests.length, 0);
+
+    tree = render();
+    deleteButton().props.onClick();
+    tree = render();
+    let prevented = false;
+    dialog().props.onCancel({ preventDefault() { prevented = true; } });
+    assert.equal(prevented, true);
+    assert.equal(states[10], null);
+    assert.equal(requests.length, 0);
+
+    tree = render();
+    const desktopTable = find(tree, (node) => node.type === "table");
+    find(desktopTable, (node) => node.type === "button" && node.props["aria-label"] === "Delete registration for Test Player").props.onClick();
+    tree = render();
+    button("Delete Registration").props.onClick();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, "/api/admin/quadclash100-registration");
+    assert.equal(requests[0].options.method, "DELETE");
+    assert.deepEqual(JSON.parse(requests[0].options.body), { playerId: 42 });
+    assert.deepEqual(states[1], []);
+    assert.equal(states[10], null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
