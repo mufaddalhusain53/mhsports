@@ -6,6 +6,9 @@
 3. From `/admin`, open QuadClash 100 → Leaderboard Update to upload a CSV for Season 1 or Season 2 and choose Batting, Bowling, Fielding or MVP.
 4. Run `supabase/migrations/202610190001_qc100_player_registration.sql` in the Supabase SQL Editor to create the registrations/settings tables and the public player-photo bucket. Registration is disabled by default. Duplicate registrations are blocked for the same ITS ID + mobile number combination. The initial photo limit is 4 MB; run `supabase/migrations/202612080004_qc100_player_photo_10mb.sql` to raise it to 10 MB. If the registration migration was applied before the admin permission grants, composite duplicate-registration index, or auction availability field were added, run it again to apply them.
 5. From `/admin`, open QuadClash 100 → Player Registration Management to enable or disable the form, view registered players, mark individual players inactive/unavailable for auction, and open their public photo links. The existing `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY` server configuration is used; never expose the service key to the browser.
+6. Before deploying the registration summary, run `supabase/migrations/202612080005_qc100_registration_summary.sql` in the same project. New registrations receive a private link; only its token hash is stored. Anyone holding the link can view the registration, so players should save it privately.
+7. Registration checks the mobile number and ITS ID before collecting the player profile. A matching pair opens the existing summary, including for registrations made before the summary migration. The pair is held in browser session storage for the current tab rather than placed in the URL. This is not authentication: anyone who knows both details can view that player's summary, even without the private link.
+8. Photos up to 10 MiB are selected and cropped in the browser. The crop retains its source resolution where possible; it is compressed or resized only when necessary to keep the complete submission under 4.4 MB, leaving headroom for Vercel's request limit.
 
 ## View-only admin
 
@@ -40,5 +43,5 @@ When the view-only PIN is configured, login attempts that do not match the super
 - Season 1 final standings are stored in the site, with CricHeroes linked as their source; Season 2 standings are not yet available.
 - Team roster names, roles, playing specialties and auction prices were transcribed from the user-provided `QuadClash 100 - All Team Wise.pdf`. Phone numbers were intentionally not copied into the public team page.
 - Season 2 dates are 20th, 21st and 22nd March 2027.
-- The player registration details currently show 20, 21 and 22 March 2027 as supplied for this form. Player photos are publicly accessible through share links; registration records themselves are only retrieved through the authenticated admin API.
+- The player registration details currently show 20, 21 and 22 March 2027 as supplied for this form. Player photos are publicly accessible through share links; registration records are available to authenticated admins, anyone holding the private summary link, and anyone who knows the player's mobile number and ITS ID.
 - All new pages use responsive grids and wrap long text; stats tables are contained in their own overflow wrapper on small screens.

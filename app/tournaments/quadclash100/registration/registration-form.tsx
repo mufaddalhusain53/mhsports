@@ -1,7 +1,18 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
+import RegistrationError from "./registration-error";
+import { SUMMARY_CONTACT_STORAGE_KEY } from "./summary-contact";
 import {
+  createCroppedPhoto,
+  getCropGeometry,
+  PHOTO_CROP_SIZE,
+  type CropOffset,
+  type PhotoDimensions,
+} from "./registration-photo";
+import {
+  ChangeEvent,
   FormEvent,
   KeyboardEvent,
   useEffect,
@@ -45,97 +56,32 @@ const bowlingStyles = [
   "I Do Not Bowl",
 ];
 const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
-const PHOTO_CROP_SIZE = 176;
-const PHOTO_OUTPUT_SIZE = 1024;
+// Leave headroom below Vercel's 4.5 MB request-body limit.
+const MAX_REQUEST_SIZE = 4_400_000;
 const inputClassName =
   "mt-1.5 h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 font-normal text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-fuchsia-500 focus:ring-4 focus:ring-fuchsia-100";
 
-type PhotoDimensions = { width: number; height: number };
-type CropOffset = { x: number; y: number };
+const fieldErrorMessages: Record<string, string> = {
+  first_name: "Please enter your first name.",
+  last_name: "Please enter your last name.",
+  phone_number: "Enter your 10-digit WhatsApp number, without +91.",
+  its_id: "Enter your 8-digit ITS ID.",
+  age: "Enter an age from 1 to 100.",
+  photo: "Choose a JPG or PNG photo up to 10 MB.",
+};
+
+type PhotoPreparationResult = { file: File } | { error: string };
+type PhotoPreparation = {
+  photo: File;
+  image: HTMLImageElement;
+  dimensions: PhotoDimensions;
+  zoom: number;
+  offset: CropOffset;
+  result: Promise<PhotoPreparationResult>;
+};
 
 function clampCropOffset(value: number, maxOffset: number) {
   return Math.min(maxOffset, Math.max(-maxOffset, value));
-}
-
-function getCropGeometry(
-  dimensions: PhotoDimensions,
-  zoom: number,
-  offset: CropOffset
-) {
-  const scale =
-    Math.max(
-      PHOTO_CROP_SIZE / dimensions.width,
-      PHOTO_CROP_SIZE / dimensions.height
-    ) * zoom;
-  const width = dimensions.width * scale;
-  const height = dimensions.height * scale;
-  const maxOffsetX = Math.max(0, (width - PHOTO_CROP_SIZE) / 2);
-  const maxOffsetY = Math.max(0, (height - PHOTO_CROP_SIZE) / 2);
-  const x = Math.min(maxOffsetX, Math.max(-maxOffsetX, offset.x));
-  const y = Math.min(maxOffsetY, Math.max(-maxOffsetY, offset.y));
-
-  return {
-    scale,
-    width,
-    height,
-    maxOffsetX,
-    maxOffsetY,
-    left: (PHOTO_CROP_SIZE - width) / 2 + x,
-    top: (PHOTO_CROP_SIZE - height) / 2 + y,
-  };
-}
-
-async function createCroppedPhoto(
-  image: HTMLImageElement,
-  originalFile: File,
-  dimensions: PhotoDimensions,
-  zoom: number,
-  offset: CropOffset
-) {
-  if (!image.complete || image.naturalWidth === 0) {
-    await image.decode();
-  }
-
-  const geometry = getCropGeometry(dimensions, zoom, offset);
-  const canvas = document.createElement("canvas");
-  canvas.width = PHOTO_OUTPUT_SIZE;
-  canvas.height = PHOTO_OUTPUT_SIZE;
-
-  const context = canvas.getContext("2d");
-  if (!context) {
-    throw new Error("Your browser could not prepare the cropped photo.");
-  }
-
-  const sourceX = -geometry.left / geometry.scale;
-  const sourceY = -geometry.top / geometry.scale;
-  const sourceSize = PHOTO_CROP_SIZE / geometry.scale;
-  context.drawImage(
-    image,
-    sourceX,
-    sourceY,
-    sourceSize,
-    sourceSize,
-    0,
-    0,
-    PHOTO_OUTPUT_SIZE,
-    PHOTO_OUTPUT_SIZE
-  );
-
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (result) => {
-        if (!result) {
-          reject(new Error("Could not crop this photo. Please choose another."));
-          return;
-        }
-        resolve(result);
-      },
-      originalFile.type,
-      originalFile.type === "image/jpeg" ? 0.92 : undefined
-    );
-  });
-
-  return new File([blob], originalFile.name, { type: originalFile.type });
 }
 
 function SelectField({
@@ -268,7 +214,7 @@ function SelectField({
   return (
     <div
       ref={rootRef}
-      className="relative block text-sm font-bold text-slate-700 lg:col-span-3"
+      className="relative block text-sm font-bold text-slate-700 sm:col-span-3"
     >
       <label
         id={labelId}
@@ -397,20 +343,19 @@ function SelectField({
           </div>
         </div>
       )}
-      {invalid && (
-        <p
-          id={errorId}
-          role="alert"
-          className="mt-2 text-xs font-semibold text-red-600"
-        >
-          Please choose an option.
-        </p>
-      )}
+      <RegistrationError id={errorId} message={invalid ? `Please choose ${label}.` : undefined} />
     </div>
   );
 }
 
-export default function QuadClashRegistrationForm() {
+export default function QuadClashRegistrationForm({
+  step,
+  onStepChange,
+}: {
+  step: 1 | 2 | 3 | 4;
+  onStepChange: (step: 1 | 2 | 3 | 4) => void;
+}) {
+  const router = useRouter();
   const [registrationOpen, setRegistrationOpen] = useState<boolean | null>(
     null
   );
@@ -427,9 +372,13 @@ export default function QuadClashRegistrationForm() {
   const [photoOffset, setPhotoOffset] = useState<CropOffset>({ x: 0, y: 0 });
   const [submitted, setSubmitted] = useState(false);
   const [invalidSelects, setInvalidSelects] = useState<string[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const registrationFieldsRef = useRef<HTMLDivElement>(null);
+  const contactFieldsRef = useRef<HTMLDivElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const photoDialogRef = useRef<HTMLDialogElement>(null);
   const photoImageRef = useRef<HTMLImageElement>(null);
+  const photoPreparationRef = useRef<PhotoPreparation | null>(null);
   const cropDragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -512,6 +461,43 @@ export default function QuadClashRegistrationForm() {
     setPhotoOffset({ x: 0, y: 0 });
   }
 
+  function confirmPhoto() {
+    const input = photoInputRef.current;
+    const photo = input?.files?.[0];
+    const form = input?.form;
+    const image = photoImageRef.current;
+    if (!photo || !form || !image || !photoDimensions) {
+      setPhotoError("Wait for the photo preview to finish loading.");
+      return;
+    }
+
+    const dimensions = photoDimensions;
+    const zoom = photoZoom;
+    const offset = photoOffset;
+    const result: Promise<PhotoPreparationResult> = (async () => {
+      const data = new FormData(form);
+      data.set("consent", "yes");
+      data.set("photo", new File([], photo.name, { type: photo.type }));
+      const request = new Request(
+        new URL("/api/quadclash100-registration", window.location.origin),
+        { method: "POST", body: data }
+      );
+      const overhead = (await request.arrayBuffer()).byteLength;
+      return createCroppedPhoto(image, photo, dimensions, zoom, offset, MAX_REQUEST_SIZE - overhead);
+    })().then(
+      (file) => ({ file }),
+      (error: unknown) => {
+        const message = error instanceof Error ? error.message : "Could not prepare your photo. Please choose another.";
+        if (photoPreparationRef.current?.result === result) setPhotoError(message);
+        return { error: message };
+      }
+    );
+    photoPreparationRef.current = { photo, image, dimensions, zoom, offset, result };
+    setPhotoConfirmed(true);
+    setPhotoDialogOpen(false);
+    setStatus("");
+  }
+
   function cancelPhotoDialog() {
     setPhotoDialogOpen(false);
     if (photoConfirmed) return;
@@ -551,21 +537,56 @@ export default function QuadClashRegistrationForm() {
     setInvalidSelects((current) => current.filter((field) => field !== name));
   }
 
-  async function submitRegistration(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
+  function clearFieldError(name: string) {
+    setFieldErrors((current) => {
+      if (!current[name]) return current;
+      const next = { ...current };
+      delete next[name];
+      return next;
+    });
+  }
+
+  function handleNumericInput(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    input.value = input.value.replace(/\D/g, "");
+    clearFieldError(input.name);
+  }
+
+  function validateFields(container: HTMLDivElement | null) {
+    setStatus("");
+    const inputs = container?.querySelectorAll<HTMLInputElement>("input[required]");
+    if (!inputs) {
+      setStatus("Unable to validate your details. Please try again.");
+      return false;
+    }
+    for (const input of inputs) {
+      if (
+        !input.checkValidity() ||
+        ((input.name === "first_name" || input.name === "last_name") && !input.value.trim())
+      ) {
+        setFieldErrors({
+          [input.name]: input.name === "photo" && photoError
+            ? photoError
+            : fieldErrorMessages[input.name] ?? "Please check this field.",
+        });
+        input.focus();
+        return false;
+      }
+    }
+    setFieldErrors({});
+    return true;
+  }
+
+  function validateRegistrationFields(form: HTMLFormElement) {
+    if (!validateFields(registrationFieldsRef.current)) return false;
     const formData = new FormData(form);
-    const phone = String(formData.get("phone_number") ?? "").replace(/\D/g, "");
-    formData.set("phone_number", phone);
     const requiredSelects = [
       "season1_team",
       "role",
       "batting_style",
       "bowling_style",
     ];
-    const missingSelects = requiredSelects.filter(
-      (name) => !formData.get(name)
-    );
+    const missingSelects = requiredSelects.filter((name) => !formData.get(name));
     setInvalidSelects(missingSelects);
     if (missingSelects.length > 0) {
       form
@@ -573,16 +594,88 @@ export default function QuadClashRegistrationForm() {
           `[data-select-trigger="${missingSelects[0]}"]`
         )
         ?.focus();
-      return;
+      return false;
     }
 
     if (!photoConfirmed) {
-      setStatus("Please confirm your photo before submitting.");
+      setStatus("Please confirm your photo before continuing.");
+      return false;
+    }
+    if (photoError) {
+      setStatus(photoError);
+      return false;
+    }
+    return true;
+  }
+
+  function openExistingSummary(formData: FormData) {
+    sessionStorage.setItem(SUMMARY_CONTACT_STORAGE_KEY, JSON.stringify({
+      phone_number: formData.get("phone_number"),
+      its_id: formData.get("its_id"),
+    }));
+    router.replace("/tournaments/quadclash100/registration/summary");
+  }
+
+  async function submitRegistration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (step === 2) {
+      if (!validateFields(contactFieldsRef.current)) return;
+      const formData = new FormData(form);
+      setBusy(true);
+      try {
+        const response = await fetch("/api/quadclash100-registration/check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            phone_number: formData.get("phone_number"),
+            its_id: formData.get("its_id"),
+          }),
+          cache: "no-store",
+        });
+        const result: unknown = await response.json();
+        const data = typeof result === "object" && result !== null
+          ? Object.fromEntries(Object.entries(result))
+          : {};
+        if (!response.ok) {
+          if (response.status === 403) setRegistrationOpen(false);
+          throw new Error(typeof data.error === "string" ? data.error : "Unable to check registration. Please try again.");
+        }
+        if (typeof data.registered !== "boolean") {
+          throw new Error("Unable to check registration. Please try again.");
+        }
+        if (data.registered) openExistingSummary(formData);
+        else onStepChange(3);
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "Unable to check registration. Please try again.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (step === 3) {
+      if (validateRegistrationFields(form)) onStepChange(4);
+      return;
+    }
+    if (step !== 4) return;
+    const consent = form.querySelector<HTMLInputElement>('input[name="consent"]');
+    if (!consent) {
+      setStatus("Unable to validate consent. Please try again.");
+      return;
+    }
+    if (!consent.checkValidity()) {
+      setFieldErrors({ consent: "Please agree to the player consent terms before submitting." });
+      consent.focus();
       return;
     }
 
+    const formData = new FormData(form);
+    const phone = String(formData.get("phone_number") ?? "").replace(/\D/g, "");
+    formData.set("phone_number", phone);
+
     setBusy(true);
     setStatus("");
+    let saved = false;
     try {
       if (photoError) {
         throw new Error(photoError);
@@ -599,48 +692,84 @@ export default function QuadClashRegistrationForm() {
         throw new Error("Wait for the photo preview to finish loading.");
       }
 
-      const croppedPhoto = await createCroppedPhoto(
-        image,
-        photo,
-        photoDimensions,
-        photoZoom,
-        photoOffset
-      );
-      if (croppedPhoto.size === 0 || croppedPhoto.size > MAX_PHOTO_SIZE) {
-        throw new Error("The cropped photo must be 10 MB or smaller.");
+      const requestUrl = new URL("/api/quadclash100-registration", window.location.origin);
+      formData.set("photo", new File([], photo.name, { type: photo.type }));
+      const emptyRequest = new Request(requestUrl, { method: "POST", body: formData });
+      const formOverhead = (await emptyRequest.arrayBuffer()).byteLength;
+      const photoBudget = MAX_REQUEST_SIZE - formOverhead;
+      const preparation = photoPreparationRef.current;
+      let croppedPhoto: File;
+      if (
+        preparation &&
+        preparation.photo === photoInputRef.current?.files?.[0] &&
+        preparation.image === image &&
+        preparation.dimensions === photoDimensions &&
+        preparation.zoom === photoZoom &&
+        preparation.offset.x === photoOffset.x &&
+        preparation.offset.y === photoOffset.y
+      ) {
+        const prepared = await preparation.result;
+        if ("error" in prepared) throw new Error(prepared.error);
+        croppedPhoto = prepared.file.size <= photoBudget
+          ? prepared.file
+          : await createCroppedPhoto(image, photo, photoDimensions, photoZoom, photoOffset, photoBudget);
+      } else {
+        croppedPhoto = await createCroppedPhoto(image, photo, photoDimensions, photoZoom, photoOffset, photoBudget);
       }
       formData.set("photo", croppedPhoto, photo.name);
 
-      const response = await fetch("/api/quadclash100-registration", {
+      const request = new Request(requestUrl, {
         method: "POST",
         body: formData,
       });
-      const result = await response.json();
+      if ((await request.clone().arrayBuffer()).byteLength > MAX_REQUEST_SIZE) {
+        throw new Error("Your registration is too large to submit. Please choose a smaller photo.");
+      }
+      const response = await fetch(request);
+      saved = response.ok;
+      let result: unknown;
+      try {
+        result = await response.json();
+      } catch {
+        if (saved) {
+          setStatus("Your registration was saved, but its summary link is unavailable. Please contact the organizers.");
+          setSubmitted(true);
+          return;
+        }
+        throw new Error("Registration could not be submitted. Please try again.");
+      }
+      const data = typeof result === "object" && result !== null
+        ? Object.fromEntries(Object.entries(result))
+        : {};
       if (!response.ok) {
         if (response.status === 403) setRegistrationOpen(false);
-        throw new Error(result.error ?? "Registration could not be submitted.");
+        if (response.status === 409) {
+          openExistingSummary(formData);
+          return;
+        }
+        throw new Error(typeof data.error === "string" ? data.error : "Registration could not be submitted.");
       }
-      form.reset();
-      setPhotoName("");
-      setPhotoError("");
-      setPhotoPreviewUrl("");
-      setPhotoDialogOpen(false);
-      setPhotoConfirmed(false);
-      setPhotoDimensions(null);
-      photoImageRef.current = null;
-      setPhotoZoom(1);
-      setPhotoOffset({ x: 0, y: 0 });
-      setInvalidSelects([]);
-      setStatus("");
-      setSubmitted(true);
-    } catch (error) {
-      setStatus(
-        error instanceof Error
-          ? error.message
-          : "Registration could not be submitted."
+      if (typeof data.summaryToken !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(data.summaryToken)) {
+        setStatus("Your registration was saved, but its summary link is unavailable. Please contact the organizers.");
+        setSubmitted(true);
+        return;
+      }
+      router.replace(
+        `/tournaments/quadclash100/registration/summary#${data.summaryToken}`
       );
+    } catch (error) {
+      if (saved) {
+        setStatus("Your registration was saved, but its summary link is unavailable. Please contact the organizers.");
+        setSubmitted(true);
+      } else {
+        setStatus(
+          error instanceof Error
+            ? error.message
+            : "Registration could not be submitted."
+        );
+      }
     } finally {
-      setBusy(false);
+      if (!saved) setBusy(false);
     }
   }
 
@@ -656,12 +785,14 @@ export default function QuadClashRegistrationForm() {
         <p className="mt-3 text-slate-600">
           For any changes, please contact the Quad Clash organizers.
         </p>
+        <RegistrationError message={status} />
       </section>
     );
   }
 
   if (registrationOpen !== true) {
     return (
+      <div hidden={step === 1}>
       <section className="mt-7 rounded-[2rem] border border-white/80 bg-white/95 p-6 shadow-xl shadow-indigo-950/5 sm:p-9">
         <span className="rounded-full bg-fuchsia-50 px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.16em] text-fuchsia-800">
           Registration closed
@@ -669,16 +800,21 @@ export default function QuadClashRegistrationForm() {
         <p className="mt-4 text-base leading-7 text-slate-600">
           Registration dates to be announced soon.
         </p>
-        {status && (
-          <p role="status" className="mt-3 text-sm font-semibold text-red-700">
-            {status}
-          </p>
-        )}
+        <RegistrationError message={status} />
       </section>
+      <button
+        type="button"
+        onClick={() => onStepChange(1)}
+        className="mt-4 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-700"
+      >
+        ← Back To Tournament Details
+      </button>
+      </div>
     );
   }
 
   return (
+    <div hidden={step === 1}>
     <section className="relative mt-7 overflow-visible rounded-[2rem] border border-white/80 bg-white/95 shadow-2xl shadow-indigo-950/10 backdrop-blur-sm">
       <header className="relative overflow-hidden rounded-t-[2rem] border-b border-slate-100 bg-gradient-to-br from-white via-white to-fuchsia-50/80 px-4 py-5 sm:px-7 sm:py-6">
         <div
@@ -692,12 +828,8 @@ export default function QuadClashRegistrationForm() {
               Player entry · Season 2
             </p>
             <h2 className="mt-3 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
-              Register as a player
+              {step === 2 ? "Contact Info" : step === 3 ? "Player Profile" : "Player consent"}
             </h2>
-            <p className="mt-1.5 max-w-xl text-sm leading-5 text-slate-600">
-              Add your details and playing profile to join the QuadClash 100
-              season.
-            </p>
           </div>
           <div className="rounded-xl border border-white bg-white/80 px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm">
             <span aria-hidden="true" className="mr-2 text-base font-black text-red-500">
@@ -708,43 +840,16 @@ export default function QuadClashRegistrationForm() {
         </div>
       </header>
 
-      <form onSubmit={submitRegistration} className="space-y-5 p-4 sm:p-6">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-6">
-          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700 lg:col-span-3">
-            <span className="flex items-center gap-2">
-              <span aria-hidden="true">👤</span> First Name
-              <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
-            </span>
-            <input
-              name="first_name"
-              type="text"
-              required
-              maxLength={100}
-              autoComplete="given-name"
-              className={inputClassName}
-            />
-          </label>
-          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700 lg:col-span-3">
-            <span className="flex items-center gap-2">
-              <span aria-hidden="true">🪪</span> Last Name
-              <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
-            </span>
-            <input
-              name="last_name"
-              type="text"
-              required
-              maxLength={100}
-              autoComplete="family-name"
-              className={inputClassName}
-            />
-          </label>
-          <label className="col-span-2 block text-[13px] font-extrabold tracking-wide text-slate-700">
-            <span className="flex items-center gap-2">
-              <span aria-hidden="true" className="text-base">📱</span> WhatsApp Number
+      <form onSubmit={submitRegistration} noValidate className="space-y-5 p-4 sm:p-6">
+        <div ref={contactFieldsRef} hidden={step !== 2}>
+        <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-2 sm:grid-cols-2 sm:gap-4">
+          <label className="block text-[11px] font-extrabold text-slate-700 sm:text-[13px] sm:tracking-wide">
+            <span className="flex h-5 items-center gap-1 whitespace-nowrap sm:gap-2">
+              <span aria-hidden="true" className="hidden text-base sm:inline">📱</span> WhatsApp Number
               <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
             </span>
             <span className="mt-1.5 flex h-11 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition focus-within:border-fuchsia-500 focus-within:ring-4 focus-within:ring-fuchsia-100">
-              <span className="flex items-center border-r border-slate-200 bg-slate-50 px-3 text-slate-600">
+              <span className="flex items-center border-r border-slate-200 bg-slate-50 px-2 text-slate-600 sm:px-3">
                 +91
               </span>
               <input
@@ -756,14 +861,17 @@ export default function QuadClashRegistrationForm() {
                 pattern="[0-9]{10}"
                 minLength={10}
                 maxLength={10}
-                title="Enter a 10-digit Indian phone number."
-                className="min-w-0 flex-1 bg-transparent px-4 font-normal text-slate-900 outline-none"
+                aria-invalid={Boolean(fieldErrors.phone_number) || undefined}
+                aria-describedby={fieldErrors.phone_number ? "phone-error" : undefined}
+                onChange={handleNumericInput}
+                className="min-w-0 flex-1 bg-transparent px-1.5 text-[13px] font-normal text-slate-900 outline-none sm:px-4 sm:text-base"
               />
             </span>
+            <RegistrationError id="phone-error" message={fieldErrors.phone_number} />
           </label>
-          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700 lg:col-span-2">
-            <span className="flex items-center gap-2">
-              <span aria-hidden="true">🪪</span> ITS ID
+          <label className="block text-xs font-extrabold tracking-wide text-slate-700 sm:text-[13px]">
+            <span className="flex h-5 items-center gap-1 sm:gap-2">
+              <span aria-hidden="true" className="hidden sm:inline">🪪</span> ITS ID
               <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
             </span>
             <input
@@ -774,26 +882,73 @@ export default function QuadClashRegistrationForm() {
               pattern="[0-9]{8}"
               minLength={8}
               maxLength={8}
-              title="ITS ID must contain exactly 8 digits."
+              aria-invalid={Boolean(fieldErrors.its_id) || undefined}
+              aria-describedby={fieldErrors.its_id ? "its-id-error" : undefined}
+              onChange={handleNumericInput}
               className={inputClassName}
             />
+            <RegistrationError id="its-id-error" message={fieldErrors.its_id} />
           </label>
-          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700 lg:col-span-2">
-            <span className="flex items-center gap-2">
-              <span aria-hidden="true">🎂</span> Age
+        </div>
+        </div>
+        <div ref={registrationFieldsRef} hidden={step !== 3}>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-6">
+          <div className="col-span-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.65fr)] gap-x-2 sm:col-span-6 sm:grid-cols-3 sm:gap-x-4">
+          <label className="block text-xs font-extrabold tracking-wide text-slate-700 sm:text-[13px]">
+            <span className="flex items-center gap-1 sm:gap-2">
+              <span aria-hidden="true" className="hidden sm:inline">👤</span> First Name
+              <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
+            </span>
+            <input
+              name="first_name"
+              type="text"
+              required
+              maxLength={100}
+              autoComplete="given-name"
+              aria-invalid={Boolean(fieldErrors.first_name) || undefined}
+              aria-describedby={fieldErrors.first_name ? "first-name-error" : undefined}
+              onChange={() => clearFieldError("first_name")}
+              className={inputClassName}
+            />
+            <RegistrationError id="first-name-error" message={fieldErrors.first_name} />
+          </label>
+          <label className="block text-xs font-extrabold tracking-wide text-slate-700 sm:text-[13px]">
+            <span className="flex items-center gap-1 sm:gap-2">
+              <span aria-hidden="true" className="hidden sm:inline">🪪</span> Last Name
+              <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
+            </span>
+            <input
+              name="last_name"
+              type="text"
+              required
+              maxLength={100}
+              autoComplete="family-name"
+              aria-invalid={Boolean(fieldErrors.last_name) || undefined}
+              aria-describedby={fieldErrors.last_name ? "last-name-error" : undefined}
+              onChange={() => clearFieldError("last_name")}
+              className={inputClassName}
+            />
+            <RegistrationError id="last-name-error" message={fieldErrors.last_name} />
+          </label>
+          <label className="block text-xs font-extrabold tracking-wide text-slate-700 sm:text-[13px]">
+            <span className="flex items-center gap-1 sm:gap-2">
+              <span aria-hidden="true" className="hidden sm:inline">🎂</span> Age
               <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
             </span>
             <input
               name="age"
-              type="number"
+              type="text"
               required
-              min={1}
-              max={100}
-              step={1}
+              pattern="0*(?:[1-9][0-9]?|100)"
               inputMode="numeric"
+              aria-invalid={Boolean(fieldErrors.age) || undefined}
+              aria-describedby={fieldErrors.age ? "age-error" : undefined}
+              onChange={handleNumericInput}
               className={inputClassName}
             />
+            <RegistrationError id="age-error" message={fieldErrors.age} />
           </label>
+          </div>
           <SelectField
             label="Season 1 Team"
             name="season1_team"
@@ -827,7 +982,7 @@ export default function QuadClashRegistrationForm() {
             invalid={invalidSelects.includes("bowling_style")}
             onValueChange={() => clearSelectError("bowling_style")}
           />
-          <div className="col-span-2 lg:col-span-6">
+          <div className="col-span-2 sm:col-span-6">
             <div className="block text-[13px] font-extrabold tracking-wide text-slate-700">
               <span
                 id="player-photo-label"
@@ -844,7 +999,11 @@ export default function QuadClashRegistrationForm() {
                 type="file"
                 accept="image/jpeg,image/png,.jpg,.jpeg,.png"
                 required
+                aria-invalid={Boolean(photoError || fieldErrors.photo) || undefined}
+                aria-describedby={photoError || fieldErrors.photo ? "player-photo-error" : undefined}
                 onChange={(event) => {
+                  photoPreparationRef.current = null;
+                  clearFieldError("photo");
                   const photo = event.currentTarget.files?.[0];
                   const message =
                     photo && photo.size > MAX_PHOTO_SIZE
@@ -874,11 +1033,7 @@ export default function QuadClashRegistrationForm() {
               />
             </div>
 
-            {photoError && (
-              <p role="alert" className="mt-2 text-sm font-semibold text-red-700">
-                {photoError}
-              </p>
-            )}
+            <RegistrationError id="player-photo-error" message={photoError || fieldErrors.photo} />
             {photoPreviewUrl && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
                 <div className="min-w-0">
@@ -891,10 +1046,13 @@ export default function QuadClashRegistrationForm() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setPhotoDialogOpen(true)}
+                  onClick={() => {
+                    photoPreparationRef.current = null;
+                    setPhotoDialogOpen(true);
+                  }}
                   className="shrink-0 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-emerald-900 shadow-sm transition hover:bg-emerald-100"
                 >
-                  {photoConfirmed ? "Preview or edit" : "Confirm photo"}
+                  {photoConfirmed ? "Preview Or Edit" : "Confirm Photo"}
                 </button>
               </div>
             )}
@@ -1119,15 +1277,11 @@ export default function QuadClashRegistrationForm() {
                     onClick={resetPhotoCrop}
                     className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Reset crop
+                    Reset Crop
                   </button>
                 </div>
 
-                {photoError && (
-                  <p role="alert" className="mt-3 text-sm font-semibold text-red-700">
-                    {photoError}
-                  </p>
-                )}
+                <RegistrationError message={photoError} />
 
                 <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
                   <button
@@ -1140,24 +1294,26 @@ export default function QuadClashRegistrationForm() {
                   <button
                     type="button"
                     disabled={!photoDimensions || Boolean(photoError)}
-                    onClick={() => {
-                      setPhotoConfirmed(true);
-                      setPhotoDialogOpen(false);
-                      setStatus("");
-                    }}
+                    onClick={confirmPhoto}
                     className="rounded-xl bg-fuchsia-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-fuchsia-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Use this photo
+                    Use This Photo
                   </button>
                 </div>
               </div>
             </dialog>
           </div>
         </div>
+        <p className="mt-5 text-xs leading-5 text-slate-500">
+          Player photos are stored in public image storage so the tournament
+          team can share each registered player’s photo.
+        </p>
+        </div>
 
+        <div hidden={step !== 4}>
         <fieldset className="rounded-3xl border border-fuchsia-100 bg-gradient-to-br from-fuchsia-50/80 to-white p-5 shadow-sm sm:p-6">
           <legend className="px-2 text-base font-black text-slate-900">
-            <span aria-hidden="true">✅ </span>Player consent
+            <span aria-hidden="true">✅ </span>Consent Form
           </legend>
           <div className="space-y-4 text-sm leading-7 text-slate-700">
             <p>
@@ -1210,28 +1366,42 @@ export default function QuadClashRegistrationForm() {
               type="checkbox"
               value="yes"
               required
+              aria-invalid={Boolean(fieldErrors.consent) || undefined}
+              aria-describedby={fieldErrors.consent ? "consent-error" : undefined}
+              onChange={() => clearFieldError("consent")}
               className="mt-1 size-4 accent-fuchsia-700"
             />
             I have read, understood, and agree to the player consent terms above.
             <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
           </label>
+          <RegistrationError id="consent-error" message={fieldErrors.consent} />
         </fieldset>
+        </div>
 
-        {status && (
-          <p
-            role="status"
-            className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-semibold text-red-800"
-          >
-            {status}
-          </p>
-        )}
+        <RegistrationError message={status} />
 
+        <div className="flex flex-col-reverse gap-3 sm:flex-row">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setStatus("");
+            onStepChange(step === 4 ? 3 : step === 3 ? 2 : 1);
+          }}
+          className="rounded-2xl border border-slate-200 bg-white px-6 py-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+        >
+          ← Back
+        </button>
         <button
           type="submit"
           disabled={busy}
           className="group inline-flex w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-indigo-800 via-indigo-700 to-fuchsia-700 px-7 py-4 text-sm font-black text-white shadow-lg shadow-fuchsia-900/15 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-fuchsia-900/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
-          {busy ? "Submitting registration…" : "Submit Registration"}
+          {busy
+            ? step === 2 ? "Checking Details…" : "Submitting Registration…"
+            : step === 2 ? "Continue To Player Profile"
+              : step === 3 ? "Continue To Consent"
+                : "Submit Registration"}
           {!busy && (
             <span
               aria-hidden="true"
@@ -1241,11 +1411,9 @@ export default function QuadClashRegistrationForm() {
             </span>
           )}
         </button>
-        <p className="text-xs leading-5 text-slate-500">
-          Player photos are stored in public image storage so the tournament
-          team can share each registered player’s photo.
-        </p>
+        </div>
       </form>
     </section>
+    </div>
   );
 }

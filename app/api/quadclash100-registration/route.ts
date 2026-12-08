@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import {
+  createRegistrationSummaryToken,
+  hashRegistrationSummaryToken,
+} from "@/lib/quadclash-registration-summary";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const BUCKET = "qc100-player-photos";
@@ -37,6 +41,13 @@ const BOWLING_STYLES = new Set([
   "Left Arm Chinaman",
   "I Do Not Bowl",
 ]);
+
+function formatPlayerName(value: string) {
+  return value.trim().toLowerCase().replace(
+    /(^|[^\p{L}\p{M}])(\p{L})/gu,
+    (_, separator: string, letter: string) => separator + letter.toUpperCase()
+  );
+}
 
 function sanitizeStorageNamePart(value: string) {
   return (
@@ -80,7 +91,61 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const { enabled, error: settingsError } = await getRegistrationEnabled();
+  const settingsPromise = getRegistrationEnabled().catch((error: unknown) => ({
+    enabled: false,
+    error: error instanceof Error ? error : new Error("Unable to check registration status."),
+  }));
+  let form: FormData | null = null;
+  try {
+    form = await request.formData();
+  } catch {
+    // The response below reports malformed form data after checking registration status.
+  }
+  const firstName = formatPlayerName(String(form?.get("first_name") ?? ""));
+  const lastName = formatPlayerName(String(form?.get("last_name") ?? ""));
+  const phoneNumber = String(form?.get("phone_number") ?? "");
+  const ageValue = String(form?.get("age") ?? "");
+  const itsId = String(form?.get("its_id") ?? "");
+  const season1Team = String(form?.get("season1_team") ?? "");
+  const role = String(form?.get("role") ?? "");
+  const battingStyle = String(form?.get("batting_style") ?? "");
+  const bowlingStyle = String(form?.get("bowling_style") ?? "");
+  const photo = form?.get("photo");
+  const age = Number(ageValue);
+
+  const detailsValid = Boolean(
+    form &&
+    firstName &&
+    firstName.length <= 100 &&
+    lastName &&
+    lastName.length <= 100 &&
+    /^[0-9]{10}$/.test(phoneNumber) &&
+    Number.isInteger(age) &&
+    age >= 1 &&
+    age <= 100 &&
+    /^[0-9]{8}$/.test(itsId) &&
+    TEAMS.has(season1Team) &&
+    ROLES.has(role) &&
+    BATTING_STYLES.has(battingStyle) &&
+    BOWLING_STYLES.has(bowlingStyle) &&
+    form.get("consent") === "yes"
+  );
+  const duplicatePromise = detailsValid
+    ? supabaseAdmin
+        .from("qc100_player_registrations")
+        .select("id")
+        .eq("phone_number", `+91${phoneNumber}`)
+        .eq("its_id", itsId)
+        .limit(1)
+        .maybeSingle()
+    : Promise.resolve(null);
+  const [{ enabled, error: settingsError }, duplicateResult] = await Promise.all([
+    settingsPromise,
+    Promise.resolve(duplicatePromise).catch((error: unknown) => ({
+      data: null,
+      error: error instanceof Error ? error : new Error("Unable to check existing registration."),
+    })),
+  ]);
   if (settingsError) {
     return NextResponse.json(
       { error: "Registration is temporarily unavailable." },
@@ -93,58 +158,20 @@ export async function POST(request: Request) {
       { status: 403 }
     );
   }
-
-  const form = await request.formData();
-  const firstName = String(form.get("first_name") ?? "").trim();
-  const lastName = String(form.get("last_name") ?? "").trim();
-  const phoneNumber = String(form.get("phone_number") ?? "");
-  const ageValue = String(form.get("age") ?? "");
-  const itsId = String(form.get("its_id") ?? "");
-  const season1Team = String(form.get("season1_team") ?? "");
-  const role = String(form.get("role") ?? "");
-  const battingStyle = String(form.get("batting_style") ?? "");
-  const bowlingStyle = String(form.get("bowling_style") ?? "");
-  const photo = form.get("photo");
-  const age = Number(ageValue);
-
-  if (
-    !firstName ||
-    firstName.length > 100 ||
-    !lastName ||
-    lastName.length > 100 ||
-    !/^[0-9]{10}$/.test(phoneNumber) ||
-    !Number.isInteger(age) ||
-    age < 1 ||
-    age > 100 ||
-    !/^[0-9]{8}$/.test(itsId) ||
-    !TEAMS.has(season1Team) ||
-    !ROLES.has(role) ||
-    !BATTING_STYLES.has(battingStyle) ||
-    !BOWLING_STYLES.has(bowlingStyle) ||
-    form.get("consent") !== "yes"
-  ) {
+  if (!detailsValid) {
     return NextResponse.json(
       { error: "Check all required player details and consent." },
       { status: 400 }
     );
   }
 
-  const { data: existingPlayer, error: duplicateCheckError } =
-    await supabaseAdmin
-      .from("qc100_player_registrations")
-      .select("id")
-      .eq("phone_number", `+91${phoneNumber}`)
-      .eq("its_id", itsId)
-      .limit(1)
-      .maybeSingle();
-
-  if (duplicateCheckError) {
+  if (!duplicateResult || duplicateResult.error) {
     return NextResponse.json(
       { error: "Unable to verify whether this player is already registered." },
       { status: 500 }
     );
   }
-  if (existingPlayer) {
+  if (duplicateResult.data) {
     return NextResponse.json(
       { error: "You are already registered." },
       { status: 409 }
@@ -215,6 +242,7 @@ export async function POST(request: Request) {
     .from(BUCKET)
     .getPublicUrl(photoPath);
 
+  const summaryToken = createRegistrationSummaryToken();
   const { error: insertError } = await supabaseAdmin
     .from("qc100_player_registrations")
     .insert({
@@ -231,6 +259,7 @@ export async function POST(request: Request) {
       photo_url: photoData.publicUrl,
       consent_accepted: true,
       consented_at: new Date().toISOString(),
+      summary_token_hash: hashRegistrationSummaryToken(summaryToken),
     });
 
   if (insertError) {
@@ -260,5 +289,8 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ success: true }, { status: 201 });
+  return NextResponse.json(
+    { success: true, summaryToken },
+    { status: 201, headers: { "Cache-Control": "private, no-store" } }
+  );
 }

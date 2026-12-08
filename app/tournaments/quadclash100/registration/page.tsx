@@ -1,5 +1,10 @@
+"use client";
+
+import { useRef, useState } from "react";
 import QuadClashRegistrationForm from "./registration-form";
 import RegistrationHeader from "../registration-header";
+
+type RegistrationStep = 1 | 2 | 3 | 4;
 
 const tournamentHighlights = [
   "100-ball tournament",
@@ -9,6 +14,15 @@ const tournamentHighlights = [
 ];
 
 export default function Registration() {
+  const [step, setStep] = useState<RegistrationStep>(1);
+  const progressRef = useRef<HTMLParagraphElement>(null);
+
+  function navigateToStep(nextStep: RegistrationStep) {
+    setStep(nextStep);
+    window.scrollTo({ top: 0 });
+    requestAnimationFrame(() => progressRef.current?.focus({ preventScroll: true }));
+  }
+
   return (
     <main className="min-h-screen site-page-surface px-4 py-7 text-slate-950 sm:px-6 sm:py-12">
       <div className="mx-auto max-w-5xl">
@@ -16,6 +30,28 @@ export default function Registration() {
           title="Join the Player Pool"
         />
 
+        <nav aria-label="Registration progress" className="mt-6">
+          <p ref={progressRef} tabIndex={-1} className="text-sm font-bold text-slate-600 outline-none">
+            Step {step} of 4
+          </p>
+          <ol className="mt-2 grid grid-cols-2 gap-2 text-center text-xs font-bold sm:grid-cols-4 sm:text-sm">
+            {["Tournament Details", "Contact Info", "Player Profile", "Consent"].map((label, index) => (
+              <li
+                key={label}
+                aria-current={step === index + 1 ? "step" : undefined}
+                className={`rounded-xl px-2 py-2 ${
+                  step === index + 1
+                    ? "bg-fuchsia-700 text-white"
+                    : "bg-white text-slate-500"
+                }`}
+              >
+                {label}
+              </li>
+            ))}
+          </ol>
+        </nav>
+
+        <div hidden={step !== 1}>
         <section
           aria-labelledby="tournament-details"
           className="mt-7 overflow-hidden rounded-[2rem] border border-white/80 bg-white/95 shadow-xl shadow-indigo-950/5 backdrop-blur-sm"
@@ -29,7 +65,7 @@ export default function Registration() {
                 id="tournament-details"
                 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl"
               >
-                Tournament information
+                Tournament Details
               </h2>
               <p className="mt-2 text-sm text-slate-600">
                 Everything you need to know before stepping onto the field.
@@ -103,8 +139,16 @@ export default function Registration() {
             </div>
           </div>
         </section>
+        <button
+          type="button"
+          onClick={() => navigateToStep(2)}
+          className="mt-5 inline-flex w-full items-center justify-center rounded-2xl bg-gradient-to-r from-indigo-800 to-fuchsia-700 px-7 py-4 text-sm font-black text-white shadow-lg transition hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-700 sm:w-auto"
+        >
+          Continue To Contact Info →
+        </button>
+        </div>
 
-        <QuadClashRegistrationForm />
+        <QuadClashRegistrationForm step={step} onStepChange={navigateToStep} />
       </div>
     </main>
   );
