@@ -13,11 +13,24 @@ function renderComponent(path, states, readOnly) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   const stateValues = [...states];
-  const react = { ...React, useEffect: () => {}, useState: () => [stateValues.shift(), () => {}] };
+  const react = {
+    ...React,
+    useEffect: () => {},
+    useRef: () => ({ current: null }),
+    useState: () => [stateValues.shift(), () => {}],
+  };
   const exports = {};
   new Function("require", "exports", code)((name) => {
     if (name === "react") return react;
     if (name === "@/lib/jersey-options") return require("../../lib/jersey-options.ts");
+    if (name === "@/app/components/AuctionImage") {
+      return {
+        __esModule: true,
+        default({ src, alt, width, height, className }) {
+          return React.createElement("img", { src, alt, width, height, className });
+        },
+      };
+    }
     return require(name);
   }, exports);
   return renderToStaticMarkup(exports.default({ readOnly }));
@@ -36,16 +49,65 @@ test("view-only player list keeps details and export but hides changes", () => {
     batting_style: "RH Top Order", bowling_style: "Off Spin", photo_url: "https://example.test/photo",
     auction_available: true, created_at: "2026-01-01",
   };
-  const state = [true, [player], "", false, false, null, null, ""];
+  const state = [true, [player], "", false, false, null, null, "", null, []];
   const viewer = renderComponent("./quadclash-registration-admin.tsx", state, true);
   const admin = renderComponent("./quadclash-registration-admin.tsx", state, false);
   assert.match(viewer, /Test Player/);
-  assert.match(viewer, /View photo/);
+  assert.match(viewer, /aria-label="View photo of Test Player"/);
+  assert.match(viewer, /aria-haspopup="dialog"/);
+  assert.match(viewer, /aria-label="Expand details for Test Player"/);
+  assert.match(viewer, /aria-expanded="false"/);
+  assert.match(viewer, /Total registrations:<\/span><span class="font-black text-slate-900">1<\/span>/);
+  assert.match(viewer, /grid grid-cols-2 gap-2 sm:gap-3/);
+  assert.doesNotMatch(viewer, /target="_blank"/);
+  const tableHead = viewer.match(/<thead[\s\S]*?<\/thead>/)?.[0];
+  assert.ok(tableHead);
+  assert.match(tableHead, /sr-only">Photo<\/span>/);
+  assert.match(tableHead, />Name<\/th>/);
+  assert.match(tableHead, />Phone<\/th>/);
+  assert.match(tableHead, />Age<\/th>/);
+  assert.match(tableHead, />Role<\/th>/);
+  assert.match(tableHead, />Auction Status<\/th>/);
+  assert.doesNotMatch(tableHead, /ITS ID|Season 1 Team|Batting|Bowling|Registered|Action/);
+  assert.doesNotMatch(tableHead, />Player<\/th>/);
+  const adminTableHead = admin.match(/<thead[\s\S]*?<\/thead>/)?.[0];
+  assert.ok(adminTableHead);
+  assert.match(adminTableHead, />Action<\/th>/);
+  assert.match(viewer, /Player \/ Number/);
+  assert.match(viewer, />More<\/span>/);
+  const playerRow = admin.match(/<tr class="align-middle[^"]*">([\s\S]*?)<\/tr>/);
+  assert.ok(playerRow);
+  assert.match(playerRow[1], />Mark as Inactive<\/button>/);
+  assert.doesNotMatch(playerRow[1], />Available<\/div>|>Inactive<\/div>/);
   assert.match(viewer, /Download Excel/);
   assert.doesNotMatch(viewer, /Disable Registration|Mark Inactive|Delete registration for/);
   assert.match(admin, /Disable Registration/);
-  assert.match(admin, /Mark Inactive/);
+  assert.match(admin, /Mark as Inactive/);
   assert.match(admin, /Delete registration for Test Player/);
+
+  const expandedState = [
+    true, [player], "", false, false, null, null, "", null, [player.id],
+  ];
+  const expandedViewer = renderComponent(
+    "./quadclash-registration-admin.tsx",
+    expandedState,
+    true
+  );
+  assert.match(expandedViewer, /id="player-details-1"/);
+  assert.match(expandedViewer, /id="player-table-details-1"/);
+  assert.match(expandedViewer, /Season 1 Team/);
+  assert.match(expandedViewer, /Bowling/);
+
+  const unavailablePlayer = { ...player, id: 2, auction_available: false };
+  const unavailableState = [
+    true, [unavailablePlayer], "", false, false, null, null, "", null, [],
+  ];
+  const unavailableAdmin = renderComponent(
+    "./quadclash-registration-admin.tsx",
+    unavailableState,
+    false
+  );
+  assert.match(unavailableAdmin, />Mark as Available<\/button>/);
 });
 
 test("view-only jersey list keeps details and export but hides changes", () => {

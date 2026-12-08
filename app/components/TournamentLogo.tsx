@@ -11,7 +11,7 @@ const logos = {
     alt: "Friendship Cup",
   },
   quadclash100: {
-    src: "/quadclash100-logo.png",
+    src: "/quadclash100-season2-logo.png",
     alt: "QuadClash 100",
   },
 };

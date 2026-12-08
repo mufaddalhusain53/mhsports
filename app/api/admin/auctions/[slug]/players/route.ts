@@ -7,6 +7,7 @@ type PlayerImport = {
   full_name: string;
   category: string;
   role?: string | null;
+  age?: number | null;
   batting_style?: string | null;
   bowling_style?: string | null;
   previous_team?: string | null;
@@ -26,6 +27,27 @@ function validOptionalUrl(value: string | null | undefined) {
   } catch {
     return false;
   }
+}
+
+export async function GET(request: Request, { params }: Context) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "Admin authentication required." }, { status: 401 });
+  }
+  const { slug } = await params;
+  const playerId = new URL(request.url).searchParams.get("playerId");
+  if (!playerId) return NextResponse.json({ error: "Choose a valid player." }, { status: 400 });
+  const { data: tournament, error: tournamentError } = await supabaseAdmin
+    .from("auction_tournaments").select("id").eq("slug", slug).maybeSingle();
+  if (tournamentError) return NextResponse.json({ error: "Unable to load the tournament." }, { status: 500 });
+  if (!tournament) return NextResponse.json({ error: "Auction tournament not found." }, { status: 404 });
+  const { data: player, error: playerError } = await supabaseAdmin.from("auction_players")
+    .select("id").eq("id", playerId).eq("tournament_id", tournament.id).maybeSingle();
+  if (playerError) return NextResponse.json({ error: "Unable to load the player." }, { status: 500 });
+  if (!player) return NextResponse.json({ error: "Player not found in this tournament." }, { status: 404 });
+  const { data: contact, error: contactError } = await supabaseAdmin.from("auction_player_contacts")
+    .select("whatsapp_number").eq("player_id", playerId).maybeSingle();
+  if (contactError) return NextResponse.json({ error: "Unable to load the player's mobile number." }, { status: 500 });
+  return NextResponse.json({ whatsapp_number: contact?.whatsapp_number ?? null }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request, { params }: Context) {
@@ -57,6 +79,7 @@ export async function POST(request: Request, { params }: Context) {
     const name = typeof row.full_name === "string" ? row.full_name.trim() : "";
     const category = typeof row.category === "string" ? row.category.trim() : "";
     const role = typeof row.role === "string" ? row.role.trim() : "";
+    const ageValue = row.age === null || row.age === undefined || row.age === "" ? null : Number(row.age);
     const battingStyle = typeof row.batting_style === "string" ? row.batting_style.trim() : "";
     const bowlingStyle = typeof row.bowling_style === "string" ? row.bowling_style.trim() : "";
     const previousTeam = typeof row.previous_team === "string" ? row.previous_team.trim() : "";
@@ -74,6 +97,9 @@ export async function POST(request: Request, { params }: Context) {
         !["", "yes", "no", "true", "false", "1", "0"].includes(consent)) {
       return NextResponse.json({ error: `Player ${number}: PlayerConsent must be Yes, No, or blank.` }, { status: 400 });
     }
+    if (ageValue !== null && (!Number.isInteger(ageValue) || ageValue < 1 || ageValue > 100)) {
+      return NextResponse.json({ error: `Player ${number}: age must be a whole number from 1 to 100, or blank.` }, { status: 400 });
+    }
     if (!Number.isInteger(number) || number < 1 || !name || name.length > 160 || !category || category.length > 80 ||
         role.length > 100 || battingStyle.length > 100 || bowlingStyle.length > 100 || previousTeam.length > 120 ||
         !validOptionalUrl(photoUrl)) {
@@ -84,7 +110,7 @@ export async function POST(request: Request, { params }: Context) {
     }
     numbers.add(number);
     players.push({
-      player_number: number, full_name: name, category, role: role || null,
+      player_number: number, full_name: name, category, role: role || null, age: ageValue,
       batting_style: battingStyle || null, bowling_style: bowlingStyle || null,
       previous_team: previousTeam || null, photo_url: photoUrl || null,
       whatsapp_number: phone || null, player_consent: consent ? ["yes", "true", "1"].includes(consent) : null,
@@ -174,10 +200,19 @@ export async function PATCH(request: Request, { params }: Context) {
   const fullName = typeof body.full_name === "string" ? body.full_name.trim() : "";
   const category = typeof body.category === "string" ? body.category.trim() : "";
   const role = typeof body.role === "string" ? body.role.trim() : "";
+  const age = body.age === null || body.age === undefined || body.age === "" ? null : Number(body.age);
   const battingStyle = typeof body.batting_style === "string" ? body.batting_style.trim() : "";
   const bowlingStyle = typeof body.bowling_style === "string" ? body.bowling_style.trim() : "";
   const previousTeam = typeof body.previous_team === "string" ? body.previous_team.trim() : "";
   const photoUrl = typeof body.photo_url === "string" ? body.photo_url.trim() : "";
+  const phoneProvided = Object.hasOwn(body, "whatsapp_number");
+  const phone = typeof body.whatsapp_number === "string" ? body.whatsapp_number.trim() : "";
+  if (phoneProvided && (typeof body.whatsapp_number !== "string" || (phone && !/^\+[1-9]\d{6,14}$/.test(phone)))) {
+    return NextResponse.json({ error: "Enter the mobile number with + and country code, or leave it blank." }, { status: 400 });
+  }
+  if (age !== null && (!Number.isInteger(age) || age < 1 || age > 100)) {
+    return NextResponse.json({ error: "Age must be a whole number from 1 to 100, or blank." }, { status: 400 });
+  }
   if (!id || !Number.isInteger(playerNumber) || playerNumber < 1 ||
       !fullName || fullName.length > 160 || !category || category.length > 80 ||
       role.length > 100 || battingStyle.length > 100 || bowlingStyle.length > 100 ||
@@ -216,6 +251,7 @@ export async function PATCH(request: Request, { params }: Context) {
       category: categoryDefinition.name,
       category_id: categoryDefinition.id,
       role: role || null,
+      age,
       batting_style: battingStyle || null,
       bowling_style: bowlingStyle || null,
       previous_team: previousTeam || null,
@@ -231,5 +267,22 @@ export async function PATCH(request: Request, { params }: Context) {
     }, { status: error.code === "23505" ? 409 : 500 });
   }
   if (!data) return NextResponse.json({ error: "Player not found in this tournament." }, { status: 404 });
+  if (phoneProvided) {
+    const { data: updatedContact, error: contactError } = await supabaseAdmin.from("auction_player_contacts")
+      .update({ whatsapp_number: phone || null, updated_at: new Date().toISOString() })
+      .eq("player_id", id).select("player_id").maybeSingle();
+    if (contactError) {
+      console.error("Player mobile number update failed:", contactError.message);
+      return NextResponse.json({ error: "Player details were saved, but the mobile number could not be saved." }, { status: 500 });
+    }
+    if (!updatedContact && phone) {
+      const { error: insertError } = await supabaseAdmin.from("auction_player_contacts")
+        .insert({ player_id: id, whatsapp_number: phone });
+      if (insertError) {
+        console.error("Player mobile number insert failed:", insertError.message);
+        return NextResponse.json({ error: "Player details were saved, but the mobile number could not be saved." }, { status: 500 });
+      }
+    }
+  }
   return NextResponse.json({ success: true });
 }

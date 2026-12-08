@@ -265,7 +265,7 @@ export default function AdminDashboard({ responses, view, readOnly }: Props) {
               <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-20 h-52 w-52 rounded-full bg-orange-500/15 blur-3xl" />
               <div className="relative flex items-center gap-4 sm:gap-5">
                 <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-white p-2 shadow-lg sm:h-20 sm:w-20">
-                  <Image src="/quadclash100-logo.png" alt="" width={80} height={80} className="h-full w-full object-contain" />
+                  <Image src="/quadclash100-season2-logo.png" alt="" width={80} height={80} className="h-full w-full object-contain" />
                 </span>
                 <div>
                   <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-300">QuadClash 100</p>

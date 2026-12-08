@@ -21,7 +21,7 @@ const adminPages = [
   },
   {
     tournament: "QuadClash 100",
-    logo: "/quadclash100-logo.png",
+    logo: "/quadclash100-season2-logo.png",
     sections: [
       {
         title: "Leaderboard Update",

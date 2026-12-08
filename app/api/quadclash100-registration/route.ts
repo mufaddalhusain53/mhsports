@@ -2,15 +2,22 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const BUCKET = "qc100-player-photos";
-const MAX_PHOTO_SIZE = 4 * 1024 * 1024;
+const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
 const TEAMS = new Set([
   "Ezzi United",
   "Multiplize highlanders",
   "Mavericks",
   "Strikers",
-  "Not played",
+  "Did Not Play",
 ]);
-const ROLES = new Set(["Batsman", "Bowler", "Wicket Keeper", "All Rounder"]);
+const ROLES = new Set([
+  "Batsman",
+  "Bowler",
+  "Wicket Keeper",
+  "All Rounder",
+  "Batting All Rounder",
+  "Bowling All Rounder",
+]);
 const BATTING_STYLES = new Set([
   "RH Top Order",
   "RH Middle Order",
@@ -26,9 +33,19 @@ const BOWLING_STYLES = new Set([
   "Left-Arm Medium",
   "Off Spin",
   "Leg break",
-  "Orthodox",
-  "Chinaman",
+  "Left Arm Orthodox",
+  "Left Arm Chinaman",
+  "I Do Not Bowl",
 ]);
+
+function sanitizeStorageNamePart(value: string) {
+  return (
+    value
+      .normalize("NFKC")
+      .replace(/[^\p{L}\p{N}]+/gu, "_")
+      .replace(/^_+|_+$/g, "") || "Player"
+  );
+}
 
 async function getRegistrationEnabled() {
   const { data, error } = await supabaseAdmin
@@ -142,7 +159,7 @@ export async function POST(request: Request) {
   }
   if (photo.size === 0 || photo.size > MAX_PHOTO_SIZE) {
     return NextResponse.json(
-      { error: "Player photo must be larger than 0 and no more than 4 MB." },
+      { error: "Player photo must be larger than 0 and no more than 10 MB." },
       { status: 413 }
     );
   }
@@ -168,7 +185,14 @@ export async function POST(request: Request) {
     );
   }
 
-  const photoPath = `${crypto.randomUUID()}.${isJpeg ? "jpg" : "png"}`;
+  const firstNamePart = sanitizeStorageNamePart(firstName);
+  const lastNamePart = sanitizeStorageNamePart(lastName);
+  const photoExtension = isJpeg ? "jpg" : "png";
+  const photoPath = [
+    firstNamePart,
+    lastNamePart,
+    crypto.randomUUID(),
+  ].join("_") + `.${photoExtension}`;
   const { error: uploadError } = await supabaseAdmin.storage
     .from(BUCKET)
     .upload(photoPath, image, {

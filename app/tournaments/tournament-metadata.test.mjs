@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 test("tournament link previews use their own names and logos", () => {
   for (const [path, name, logo] of [
     ["./friendshipcup/layout.tsx", "Friendship Cup", "friendship-cup-logo.png"],
-    ["./quadclash100/layout.tsx", "QuadClash 100", "quadclash100-logo.png"],
+    ["./quadclash100/layout.tsx", "QuadClash 100", "quadclash100-season2-logo.png"],
   ]) {
     const source = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), {
       compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },

@@ -21,7 +21,7 @@ const tournaments: {
   {
     name: "QuadClash 100",
     slug: "/tournaments/quadclash100",
-    logo: "/quadclash100-logo.png",
+    logo: "/quadclash100-season2-logo.png",
     icon: null,
     description:
       "A fast-paced 100-ball cricket tournament built around excitement and competition.",

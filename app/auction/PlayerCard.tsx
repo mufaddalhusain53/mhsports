@@ -7,7 +7,7 @@ import type { ProjectorPlayerField } from "@/lib/auction/projector-fields";
 
 type Player = {
   player_number: number; full_name: string; category: string; role: string | null;
-  batting_style: string | null; bowling_style: string | null; photo_url: string | null;
+  age: number | null; batting_style: string | null; bowling_style: string | null; photo_url: string | null;
   status: "available" | "sold" | "unsold"; sold_team_id: string | null; sold_price: number | null; rtm_team_id: string | null;
 };
 
@@ -35,6 +35,7 @@ const PlayerCard = memo(function PlayerCard({ player, teams, rtmEnabled, playerF
           </div>
           {showCategory && category && <p className={`auction-theme-accent-text mt-1 font-bold ${dense ? "break-words text-[10px] leading-tight [overflow-wrap:anywhere]" : "text-xs"}`}>Category: {category}</p>}
           {playerFields.includes("skill") && player.role && <p className={`mt-1 font-semibold ${dense ? "break-words text-[11px] leading-tight [overflow-wrap:anywhere]" : "text-sm"}`}>{player.role}</p>}
+          {playerFields.includes("age") && player.age !== null && <p className={`text-xs text-white/85 ${dense ? "break-words [overflow-wrap:anywhere]" : ""}`}>Age: {player.age}</p>}
           {playerFields.includes("batting_style") && <p className={`text-xs text-white/85 ${dense ? "break-words [overflow-wrap:anywhere]" : ""}`}>{player.batting_style || "—"}</p>}
           {playerFields.includes("bowling_style") && <p className={`text-xs text-white/85 ${dense ? "break-words [overflow-wrap:anywhere]" : ""}`}>{player.bowling_style || "—"}</p>}
         </div>

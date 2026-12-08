@@ -22,7 +22,7 @@ export async function GET() {
         .select(
           "id,first_name,last_name,phone_number,age,its_id,season1_team,role,batting_style,bowling_style,photo_url,auction_available,created_at"
         )
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: true }),
     ]);
 
   if (settingError || error) {

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import * as XLSX from "xlsx";
+import AuctionImage from "@/app/components/AuctionImage";
 
 type RegisteredPlayer = {
   id: number;
@@ -70,6 +71,9 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
   const [updatingPlayerId, setUpdatingPlayerId] = useState<number | null>(null);
   const [deletingPlayerId, setDeletingPlayerId] = useState<number | null>(null);
   const [status, setStatus] = useState("");
+  const [previewingPhoto, setPreviewingPhoto] = useState<RegisteredPlayer | null>(null);
+  const [expandedPlayerIds, setExpandedPlayerIds] = useState<number[]>([]);
+  const photoDialogRef = useRef<HTMLDialogElement>(null);
   const filteredPlayers = players.filter((player) =>
     `${player.first_name} ${player.last_name}`
       .toLowerCase()
@@ -79,6 +83,24 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
     (player) => player.auction_available
   ).length;
   const unavailablePlayers = players.length - availablePlayers;
+
+  useEffect(() => {
+    const dialog = photoDialogRef.current;
+    if (previewingPhoto && dialog && !dialog.open) dialog.showModal();
+  }, [previewingPhoto]);
+
+  function closePhotoPreview() {
+    if (photoDialogRef.current?.open) photoDialogRef.current.close();
+    setPreviewingPhoto(null);
+  }
+
+  function togglePlayerDetails(playerId: number) {
+    setExpandedPlayerIds((current) =>
+      current.includes(playerId)
+        ? current.filter((id) => id !== playerId)
+        : [...current, playerId]
+    );
+  }
 
   async function fetchRegistrations() {
     const response = await fetch("/api/admin/quadclash100-registration", {
@@ -233,27 +255,27 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
   }
 
   return (
-    <section className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <section className="space-y-4 rounded-3xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/50 p-4 shadow-xl shadow-slate-900/5 sm:p-6">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-700">
+          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-orange-700">
             Registration control
           </p>
-          <h3 className="mt-2 text-xl font-black tracking-tight text-slate-900 sm:text-2xl">
+          <h3 className="mt-1 text-xl font-black tracking-tight text-slate-900 sm:text-2xl">
             Player Registration
           </h3>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-            {readOnly
-              ? "View registered players and their details."
-              : "Keep the form private until you are ready. Player photos are stored with shareable public links."}
-          </p>
+          {readOnly && (
+            <p className="mt-1 max-w-2xl text-sm leading-5 text-slate-600">
+              View registered players and their details.
+            </p>
+          )}
         </div>
         {!readOnly && <button
           type="button"
           onClick={() => void updateRegistrationState(!enabled)}
           disabled={busy || loading}
           aria-pressed={enabled}
-          className={`rounded-xl px-5 py-3 text-sm font-black text-white shadow-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`rounded-xl px-4 py-2.5 text-sm font-black text-white shadow-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:cursor-not-allowed disabled:opacity-50 ${
             enabled
               ? "bg-red-600 hover:bg-red-700"
               : "bg-emerald-600 hover:bg-emerald-700"
@@ -268,7 +290,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
       </div>
 
       <div
-        className={`flex items-center gap-2 rounded-xl border px-4 py-3.5 text-sm font-bold ${
+        className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-bold shadow-sm ${
           enabled
             ? "border-emerald-200 bg-emerald-50 text-emerald-800"
             : "border-slate-200 bg-slate-50 text-slate-700"
@@ -279,19 +301,20 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
       </div>
 
       {status && (
-        <p role="status" className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+        <p role="status" className="rounded-xl border border-slate-200 bg-white/80 p-3 text-sm font-semibold text-slate-700 shadow-sm">
           {status}
         </p>
       )}
 
-      <div className="flex flex-col justify-between gap-4 border-t border-slate-100 pt-6 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-3 border-t border-slate-200/80 pt-4 sm:flex-row sm:items-center">
         <div>
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-700">Player pool</p>
-          <h4 className="mt-2 text-lg font-black tracking-tight text-slate-900 sm:text-xl">
+          <p className="text-[11px] font-black uppercase tracking-[0.16em] text-orange-700">Player pool</p>
+          <h4 className="mt-1 text-lg font-black tracking-tight text-slate-900 sm:text-xl">
             Registered players
           </h4>
-          <p className="mt-1 text-sm text-slate-500">
-            {players.length} {players.length === 1 ? "player" : "players"}
+          <p className="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600 shadow-sm">
+            <span className="font-semibold">Total registrations:</span>
+            <span className="font-black text-slate-900">{players.length}</span>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -299,7 +322,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
             type="button"
             onClick={() => downloadPlayerExcel(filteredPlayers)}
             disabled={loading || filteredPlayers.length === 0}
-            className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-xl bg-emerald-700 px-3.5 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             ↓ Download Excel
           </button>
@@ -310,40 +333,40 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
               void loadRegistrations();
             }}
             disabled={loading || updatingPlayerId !== null || deletingPlayerId !== null}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:border-orange-200 hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:opacity-50"
+            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-bold text-slate-700 transition hover:border-orange-200 hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:opacity-50"
           >
             {loading ? "Loading…" : "Refresh list"}
           </button>
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 sm:p-5">
-          <p className="text-xs font-extrabold uppercase tracking-wide text-emerald-800">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3">
+        <div className="min-w-0 rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-white p-2.5 shadow-sm sm:p-4">
+          <p className="text-[10px] font-extrabold uppercase leading-4 tracking-wide text-emerald-800 sm:text-xs">
             Available for auction
           </p>
-          <p className="mt-2 text-3xl font-black text-emerald-900">
+          <p className="mt-1 text-2xl font-black text-emerald-900">
             {availablePlayers}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
-          <p className="text-xs font-extrabold uppercase tracking-wide text-slate-600">
+        <div className="min-w-0 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-2.5 shadow-sm sm:p-4">
+          <p className="text-[10px] font-extrabold uppercase leading-4 tracking-wide text-slate-600 sm:text-xs">
             Not available for auction
           </p>
-          <p className="mt-2 text-3xl font-black text-slate-900">
+          <p className="mt-1 text-2xl font-black text-slate-900">
             {unavailablePlayers}
           </p>
         </div>
       </div>
 
-      <label className="block max-w-lg text-sm font-bold text-slate-700">
+      <label className="block max-w-md text-sm font-bold text-slate-700">
         Search player by name
         <input
           type="search"
           value={nameSearch}
           onChange={(event) => setNameSearch(event.target.value)}
           placeholder="Enter a player name"
-          className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-slate-50/50 px-4 font-normal text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-100"
+          className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white/80 px-3.5 font-normal text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-100"
         />
       </label>
 
@@ -352,36 +375,220 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
           Loading registrations…
         </p>
       ) : (
-        <div role="region" aria-label="Registered players" tabIndex={0} className="overflow-x-auto rounded-xl border border-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">
-          <table className="min-w-[1000px] w-full text-left text-sm">
-            <thead className="bg-slate-100/80 text-slate-600">
+        <div role="region" aria-label="Registered players" tabIndex={0} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg shadow-slate-900/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">
+          <div className="divide-y divide-slate-100 xl:hidden">
+            <div className="flex items-center gap-2.5 bg-slate-900 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white">
+              <span className="w-4 shrink-0">#</span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center text-white/65" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="h-4 w-4"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M4 7.5h3l1.5-2h7L17 7.5h3v11H4z"
+                  />
+                  <circle cx="12" cy="13" r="3.25" />
+                </svg>
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate">Player / Number</p>
+              </div>
+              <span className="w-9 shrink-0 text-center text-[9px]">More</span>
+            </div>
+            {filteredPlayers.length === 0 ? (
+              <p className="px-4 py-10 text-center text-sm text-slate-500">
+                {players.length === 0
+                  ? "No players have registered yet."
+                  : "No player names match your search."}
+              </p>
+            ) : (
+              filteredPlayers.map((player, index) => {
+                const detailsExpanded = expandedPlayerIds.includes(player.id);
+                const registeredAt = new Date(player.created_at).toLocaleString(
+                  "en-IN",
+                  {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }
+                );
+                return (
+                  <article key={player.id} className="bg-white">
+                    <div className="flex min-w-0 items-center gap-2.5 px-3 py-3">
+                      <span className="w-4 shrink-0 text-xs font-semibold text-slate-500">
+                        {index + 1}
+                      </span>
+                      {player.photo_url ? (
+                        <button
+                          type="button"
+                          aria-label={`View photo of ${player.first_name} ${player.last_name}`}
+                          aria-haspopup="dialog"
+                          onClick={() => setPreviewingPhoto(player)}
+                          className="shrink-0 rounded-full outline-none transition hover:scale-105 focus-visible:ring-4 focus-visible:ring-orange-200"
+                        >
+                          <AuctionImage
+                            src={player.photo_url}
+                            alt=""
+                            width={40}
+                            height={40}
+                            className="h-10 w-10 rounded-full border-2 border-white bg-slate-100 object-cover shadow-sm ring-1 ring-slate-200"
+                          />
+                        </button>
+                      ) : (
+                        <span
+                          aria-label="No player photo"
+                          className="h-10 w-10 shrink-0 rounded-full bg-slate-100 ring-1 ring-slate-200"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-bold leading-tight text-slate-900">
+                          {player.first_name} {player.last_name}
+                        </p>
+                        <p className="mt-0.5 break-all text-xs font-medium text-slate-600">
+                          <span className="sr-only">Number: </span>
+                          {player.phone_number}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`${detailsExpanded ? "Collapse" : "Expand"} details for ${player.first_name} ${player.last_name}`}
+                        aria-expanded={detailsExpanded}
+                        aria-controls={`player-details-${player.id}`}
+                        onClick={() => togglePlayerDetails(player.id)}
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-orange-200 bg-white text-lg font-bold leading-none text-orange-700 shadow-sm transition hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+                      >
+                        <span aria-hidden="true">
+                          {detailsExpanded ? "−" : "+"}
+                        </span>
+                      </button>
+                    </div>
+                    {detailsExpanded && (
+                      <div
+                        id={`player-details-${player.id}`}
+                        className="space-y-3 border-t border-orange-100 bg-orange-50/50 p-3"
+                      >
+                        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-slate-100 bg-white p-3 sm:grid-cols-3">
+                          <div>
+                            <dt className="text-[10px] font-black uppercase tracking-wider text-slate-500">Age</dt>
+                            <dd className="mt-1 font-semibold text-slate-800">{player.age}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-[10px] font-black uppercase tracking-wider text-slate-500">ITS ID</dt>
+                            <dd className="mt-1 break-all font-mono font-semibold text-slate-800">{player.its_id}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-[10px] font-black uppercase tracking-wider text-slate-500">Season 1 Team</dt>
+                            <dd className="mt-1 font-semibold text-slate-800">{player.season1_team}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-[10px] font-black uppercase tracking-wider text-slate-500">Role</dt>
+                            <dd className="mt-1 font-semibold text-slate-800">{player.role}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-[10px] font-black uppercase tracking-wider text-slate-500">Batting</dt>
+                            <dd className="mt-1 font-semibold text-slate-800">{player.batting_style}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-[10px] font-black uppercase tracking-wider text-slate-500">Bowling</dt>
+                            <dd className="mt-1 font-semibold text-slate-800">{player.bowling_style}</dd>
+                          </div>
+                          <div className="col-span-2 sm:col-span-3">
+                            <dt className="text-[10px] font-black uppercase tracking-wider text-slate-500">Registered</dt>
+                            <dd className="mt-1 font-semibold text-slate-800">{registeredAt}</dd>
+                          </div>
+                        </dl>
+                        {!readOnly && (
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void updateAuctionAvailability(player)}
+                              disabled={updatingPlayerId !== null || deletingPlayerId !== null}
+                              className={`inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 ${
+                                player.auction_available
+                                  ? "bg-slate-600 hover:bg-slate-700"
+                                  : "bg-emerald-600 hover:bg-emerald-700"
+                              }`}
+                            >
+                              {updatingPlayerId === player.id
+                                ? "Saving…"
+                                : player.auction_available
+                                  ? "Mark as Inactive"
+                                  : "Mark as Available"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void deletePlayer(player)}
+                              disabled={updatingPlayerId !== null || deletingPlayerId !== null}
+                              aria-label={`Delete registration for ${player.first_name} ${player.last_name}`}
+                              className="min-h-10 rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {deletingPlayerId === player.id ? "Deleting…" : "Delete"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })
+            )}
+          </div>
+
+          <div className="hidden overflow-x-auto xl:block">
+          <table className="w-full min-w-0 table-auto text-left text-xs 2xl:text-sm">
+            <thead className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-slate-100">
               <tr>
                 {[
                   "#",
-                  "Player",
+                  "Photo",
+                  "Name",
                   "Phone",
                   "Age",
-                  "ITS ID",
-                  "Season 1 Team",
                   "Role",
-                  "Batting",
-                  "Bowling",
                   "Auction Status",
-                  "Photo",
-                  "Registered",
                   ...(!readOnly ? ["Action"] : []),
                 ].map((heading) => (
-                  <th key={heading} className="px-4 py-3 font-bold">
-                    {heading}
+                  <th
+                    key={heading}
+                    scope="col"
+                    className="whitespace-nowrap px-2 py-3 text-[10px] font-black uppercase tracking-wide 2xl:px-3 2xl:text-[11px]"
+                  >
+                    {heading === "Photo" ? (
+                      <>
+                        <span className="sr-only">Photo</span>
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          aria-hidden="true"
+                          className="mx-auto h-4 w-4"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M4 7.5h3l1.5-2h7L17 7.5h3v11H4z"
+                          />
+                          <circle cx="12" cy="13" r="3.25" />
+                        </svg>
+                      </>
+                    ) : heading}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100/80">
               {filteredPlayers.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={readOnly ? 12 : 13}
+                    colSpan={readOnly ? 7 : 8}
                     className="px-4 py-10 text-center text-slate-500"
                   >
                     {players.length === 0
@@ -390,99 +597,197 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
                   </td>
                 </tr>
               ) : (
-                filteredPlayers.map((player, index) => (
-                  <tr key={player.id} className="align-top hover:bg-slate-50">
-                    <td className="px-4 py-3 font-semibold text-slate-500">
-                      {index + 1}
-                    </td>
-                    <td className="px-4 py-3 font-bold text-slate-900">
-                      {player.first_name} {player.last_name}
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">
-                      {player.phone_number}
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">{player.age}</td>
-                    <td className="px-4 py-3 font-mono text-slate-700">
-                      {player.its_id}
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">
-                      {player.season1_team}
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">{player.role}</td>
-                    <td className="px-4 py-3 text-slate-700">
-                      {player.batting_style}
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">
-                      {player.bowling_style}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div
-                        className={`mb-2 text-xs font-bold ${
-                          player.auction_available
-                            ? "text-emerald-700"
-                            : "text-slate-500"
-                        }`}
-                      >
-                        {player.auction_available
-                          ? "Available"
-                          : "Inactive"}
-                      </div>
-                      {!readOnly && <button
-                        type="button"
-                        onClick={() => void updateAuctionAvailability(player)}
-                        disabled={updatingPlayerId !== null || deletingPlayerId !== null}
-                        className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 ${
-                          player.auction_available
-                            ? "bg-slate-600 hover:bg-slate-700"
-                            : "bg-emerald-600 hover:bg-emerald-700"
-                        }`}
-                      >
-                        {updatingPlayerId === player.id
-                          ? "Saving…"
-                          : player.auction_available
-                            ? "Mark Inactive"
-                            : "Mark Available"}
-                      </button>}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-col items-start gap-2">
-                        <a
-                          href={player.photo_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-bold text-orange-700 underline"
+                filteredPlayers.map((player, index) => {
+                  const detailsExpanded = expandedPlayerIds.includes(player.id);
+                  const registeredAt = new Date(player.created_at).toLocaleString(
+                    "en-IN",
+                    {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    }
+                  );
+                  return (
+                    <Fragment key={player.id}>
+                    <tr className="align-middle odd:bg-slate-50/50 even:bg-white hover:bg-orange-50/80">
+                        <td className="px-2 py-2 font-semibold text-slate-500 2xl:px-3 2xl:py-3">
+                          <div className="flex items-center gap-2">
+                            <span>{index + 1}</span>
+                            <button
+                              type="button"
+                              aria-label={`${detailsExpanded ? "Collapse" : "Expand"} details for ${player.first_name} ${player.last_name}`}
+                              aria-expanded={detailsExpanded}
+                              aria-controls={`player-table-details-${player.id}`}
+                              onClick={() => togglePlayerDetails(player.id)}
+                              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-orange-200 bg-white text-base font-bold leading-none text-orange-700 shadow-sm transition hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+                            >
+                              <span aria-hidden="true">
+                                {detailsExpanded ? "−" : "+"}
+                              </span>
+                            </button>
+                          </div>
+                        </td>
+                        <td className="px-2 py-2 2xl:px-3 2xl:py-3">
+                          {player.photo_url ? (
+                            <button
+                              type="button"
+                              aria-label={`View photo of ${player.first_name} ${player.last_name}`}
+                              aria-haspopup="dialog"
+                              onClick={() => setPreviewingPhoto(player)}
+                              className="block rounded-full outline-none transition hover:scale-105 focus-visible:ring-4 focus-visible:ring-orange-200"
+                            >
+                              <AuctionImage
+                                src={player.photo_url}
+                                alt=""
+                                width={40}
+                                height={40}
+                                className="h-10 w-10 rounded-full border-2 border-white bg-slate-100 object-cover shadow-sm ring-1 ring-slate-200"
+                              />
+                            </button>
+                          ) : (
+                            <span
+                              aria-label="No player photo"
+                              className="block h-10 w-10 rounded-full bg-slate-100 ring-1 ring-slate-200"
+                            />
+                          )}
+                        </td>
+                        <td className="break-words px-2 py-2 font-bold text-slate-900 2xl:px-3 2xl:py-3">
+                          {player.first_name} {player.last_name}
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-2 text-slate-700 2xl:px-3 2xl:py-3">
+                          {player.phone_number}
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-2 text-slate-700 2xl:px-3 2xl:py-3">
+                          {player.age}
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-2 text-slate-700 2xl:px-3 2xl:py-3">
+                          {player.role}
+                        </td>
+                        <td className="px-2 py-2 2xl:px-3 2xl:py-3">
+                          {!readOnly && <button
+                            type="button"
+                            onClick={() => void updateAuctionAvailability(player)}
+                            disabled={updatingPlayerId !== null || deletingPlayerId !== null}
+                            className={`inline-flex items-center justify-center whitespace-nowrap rounded-lg px-2 py-1.5 text-[10px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 lg:text-[11px] ${
+                              player.auction_available
+                                ? "bg-slate-600 hover:bg-slate-700"
+                                : "bg-emerald-600 hover:bg-emerald-700"
+                            }`}
+                          >
+                            {updatingPlayerId === player.id
+                              ? "Saving…"
+                              : player.auction_available
+                                ? "Mark as Inactive"
+                                : "Mark as Available"}
+                          </button>}
+                          {readOnly && (
+                            <span className={`whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-bold ${
+                              player.auction_available
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-slate-100 text-slate-600"
+                            }`}>
+                              {player.auction_available ? "Available" : "Inactive"}
+                            </span>
+                          )}
+                        </td>
+                        {!readOnly && <td className="px-2 py-2 2xl:px-3 2xl:py-3">
+                          <button
+                            type="button"
+                            onClick={() => void deletePlayer(player)}
+                            disabled={updatingPlayerId !== null || deletingPlayerId !== null}
+                            aria-label={`Delete registration for ${player.first_name} ${player.last_name}`}
+                            className="whitespace-nowrap rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {deletingPlayerId === player.id ? "Deleting…" : "Delete"}
+                          </button>
+                        </td>}
+                    </tr>
+                    {detailsExpanded && (
+                      <tr className="bg-orange-50/50">
+                        <td
+                          id={`player-table-details-${player.id}`}
+                          colSpan={readOnly ? 7 : 8}
+                          className="border-t border-orange-100 px-4 py-3"
                         >
-                          View photo
-                        </a>
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-500">
-                      {new Date(player.created_at).toLocaleString("en-IN", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </td>
-                    {!readOnly && <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => void deletePlayer(player)}
-                        disabled={updatingPlayerId !== null || deletingPlayerId !== null}
-                        aria-label={`Delete registration for ${player.first_name} ${player.last_name}`}
-                        className="whitespace-nowrap rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {deletingPlayerId === player.id ? "Deleting…" : "Delete"}
-                      </button>
-                    </td>}
-                  </tr>
-                ))
+                          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-slate-100 bg-white p-3 text-xs sm:grid-cols-3 2xl:grid-cols-5">
+                            <div>
+                              <dt className="text-[10px] font-black uppercase tracking-wider text-slate-500">ITS ID</dt>
+                              <dd className="mt-1 break-all font-mono font-semibold text-slate-800">{player.its_id}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-[10px] font-black uppercase tracking-wider text-slate-500">Season 1 Team</dt>
+                              <dd className="mt-1 font-semibold text-slate-800">{player.season1_team}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-[10px] font-black uppercase tracking-wider text-slate-500">Batting</dt>
+                              <dd className="mt-1 font-semibold text-slate-800">{player.batting_style}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-[10px] font-black uppercase tracking-wider text-slate-500">Bowling</dt>
+                              <dd className="mt-1 font-semibold text-slate-800">{player.bowling_style}</dd>
+                            </div>
+                            <div className="col-span-2 sm:col-span-3 2xl:col-span-1">
+                              <dt className="text-[10px] font-black uppercase tracking-wider text-slate-500">Registered</dt>
+                              <dd className="mt-1 font-semibold text-slate-800">{registeredAt}</dd>
+                            </div>
+                          </dl>
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
+                  );
+                })
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
+
+      <dialog
+        ref={photoDialogRef}
+        aria-labelledby="registration-photo-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          closePhotoPreview();
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) closePhotoPreview();
+        }}
+        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-3xl border-0 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/70"
+      >
+        {previewingPhoto && (
+          <div className="p-4 sm:p-6">
+            <div className="mb-4 flex items-center justify-between gap-4">
+              <h2
+                id="registration-photo-title"
+                className="text-lg font-black"
+              >
+                {previewingPhoto.first_name} {previewingPhoto.last_name}
+              </h2>
+              <button
+                type="button"
+                aria-label="Close photo preview"
+                onClick={closePhotoPreview}
+                className="flex size-10 shrink-0 items-center justify-center rounded-full border border-slate-200 text-xl font-bold text-slate-600 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+              >
+                ×
+              </button>
+            </div>
+            <div className="relative mx-auto aspect-square w-full max-w-xl overflow-hidden rounded-2xl bg-slate-950">
+              <AuctionImage
+                src={previewingPhoto.photo_url}
+                alt={`${previewingPhoto.first_name} ${previewingPhoto.last_name} player photo`}
+                width={800}
+                height={800}
+                className="h-full w-full object-contain"
+              />
+            </div>
+          </div>
+        )}
+      </dialog>
     </section>
   );
 }

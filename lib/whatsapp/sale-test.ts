@@ -18,7 +18,7 @@ export function saleTestConfig(): TestConfig {
   return { token };
 }
 
-const templateLanguage = "en_US";
+const templateLanguage = "en";
 
 type ReadyConfig = Extract<TestConfig, { token: string }>;
 type Outcome = "accepted" | "rejected" | "uncertain" | "no_consent" | "no_number" | "contact_error" | "disabled" | "settings_error";
@@ -125,6 +125,28 @@ export async function dispatchSaleTest(id: string, config: ReadyConfig, template
     });
     if (response.status >= 400 && response.status < 500) {
       status = "rejected";
+      let errorCode: number | undefined;
+      let errorSubcode: number | undefined;
+      let parameterMismatch: string | undefined;
+      try {
+        const body: unknown = await response.json();
+        if (body && typeof body === "object" && "error" in body &&
+            body.error && typeof body.error === "object") {
+          if ("code" in body.error && typeof body.error.code === "number") errorCode = body.error.code;
+          if ("error_subcode" in body.error && typeof body.error.error_subcode === "number") errorSubcode = body.error.error_subcode;
+          if ("error_data" in body.error && body.error.error_data &&
+              typeof body.error.error_data === "object" && "details" in body.error.error_data &&
+              typeof body.error.error_data.details === "string") {
+            const match = /^(header|body|button): number of localizable_params \((\d+)\) does not match the expected number of params \((\d+)\)$/i.exec(body.error.error_data.details);
+            if (match) parameterMismatch = `${match[1].toLowerCase()}:${match[2]}/${match[3]}`;
+          }
+        }
+      } catch {
+        // Meta may return a non-JSON error; the HTTP status is still useful.
+      }
+      console.error(
+        `WhatsApp sale message rejected by Meta: testId=${id} httpStatus=${response.status} errorCode=${errorCode ?? "unavailable"} errorSubcode=${errorSubcode ?? "unavailable"} parameterMismatch=${parameterMismatch ?? "unavailable"}`,
+      );
     } else if (response.ok) {
       const body: unknown = await response.json();
       if (body && typeof body === "object" && "messages" in body &&

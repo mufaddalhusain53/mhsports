@@ -24,7 +24,7 @@ import { supabase } from "@/lib/supabase/client";
 type Team = { id: string; name: string; slug: string; logo_url: string | null; points_remaining: number; rtm_count: number };
 type Player = {
   id: string; player_number: number; full_name: string; category: string; category_id: string | null; role: string | null;
-  batting_style: string | null; bowling_style: string | null; previous_team: string | null; photo_url: string | null;
+  age: number | null; batting_style: string | null; bowling_style: string | null; previous_team: string | null; photo_url: string | null;
   status: "available" | "sold" | "unsold"; sold_team_id: string | null; sold_price: number | null; rtm_team_id: string | null;
 };
 type Sponsor = { id: string; name: string; sponsor_title: string | null; logo_url: string | null; website_url: string | null; display_order: number };
@@ -121,6 +121,7 @@ function SquadField({ players, playerFields, rtmEnabled, showCategory }: { playe
             <p className="break-words text-xs font-black text-white [overflow-wrap:anywhere]">#{player.player_number} {player.full_name}</p>
             {showCategory && displayPlayerCategory(player.category) && <p className="auction-theme-accent-text text-[10px] font-bold">Category: {displayPlayerCategory(player.category)}</p>}
             {playerFields.includes("skill") && player.role && <p className="text-[10px] font-semibold text-emerald-100">{player.role}</p>}
+            {playerFields.includes("age") && player.age !== null && <p className="text-[10px] font-semibold text-emerald-100">Age: {player.age}</p>}
             <p className="text-[10px] font-bold text-yellow-300">{formatPoints(player.sold_price)}{rtmEnabled && player.rtm_team_id ? " · RTM" : ""}</p>
           </div>
         </li>)}
@@ -138,6 +139,7 @@ const AuctionPane = memo(function AuctionPane({ currentPlayer, tournament, teams
 }) {
   const playerDetails = currentPlayer ? [
     tournament.projector_player_fields.includes("skill") && currentPlayer.role,
+    tournament.projector_player_fields.includes("age") && currentPlayer.age !== null && `Age: ${currentPlayer.age}`,
     tournament.projector_player_fields.includes("batting_style") && currentPlayer.batting_style,
     tournament.projector_player_fields.includes("bowling_style") && currentPlayer.bowling_style,
   ].filter(Boolean) : [];
@@ -271,6 +273,10 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
                   {tournament.projector_player_fields.includes("skill") && currentPlayer.role?.trim() && <div className="inline-flex max-w-full flex-wrap items-baseline gap-x-1 rounded-md border border-white/20 bg-slate-950/45 px-1.5 py-0.5 leading-tight lg:flex-nowrap">
                     <dt className="auction-theme-accent-text text-[10px] font-bold uppercase tracking-wide sm:text-xs lg:shrink-0 lg:whitespace-nowrap">Player Role</dt>
                     <dd className="min-w-0 break-words text-sm font-bold text-white [overflow-wrap:anywhere]">{currentPlayer.role}</dd>
+                  </div>}
+                  {tournament.projector_player_fields.includes("age") && currentPlayer.age !== null && <div className="inline-flex max-w-full flex-wrap items-baseline gap-x-1 rounded-md border border-white/20 bg-slate-950/45 px-1.5 py-0.5 leading-tight">
+                    <dt className="auction-theme-accent-text text-[10px] font-bold uppercase tracking-wide sm:text-xs">Age</dt>
+                    <dd className="min-w-0 break-words text-sm font-bold text-white [overflow-wrap:anywhere]">{currentPlayer.age}</dd>
                   </div>}
                   {tournament.projector_player_fields.includes("previous_team") && currentPlayer.previous_team?.trim() && <div className="inline-flex max-w-full flex-wrap items-baseline gap-x-1 rounded-md border border-white/20 bg-slate-950/45 px-1.5 py-0.5 leading-tight">
                     <dt className="auction-theme-accent-text text-[10px] font-bold uppercase tracking-wide sm:text-xs">Previous team</dt>

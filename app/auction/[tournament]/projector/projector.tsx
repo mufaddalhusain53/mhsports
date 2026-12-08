@@ -20,7 +20,7 @@ import { supabase } from "@/lib/supabase/client";
 type Team = { id: string; name: string; slug: string; logo_url: string | null; points_remaining: number; rtm_count: number };
 type Player = {
   id: string; player_number: number; full_name: string; category: string; category_id: string | null; role: string | null;
-  batting_style: string | null; bowling_style: string | null; previous_team: string | null; photo_url: string | null;
+  age: number | null; batting_style: string | null; bowling_style: string | null; previous_team: string | null; photo_url: string | null;
   status: "available" | "sold" | "unsold"; sold_team_id: string | null; sold_price: number | null; rtm_team_id: string | null;
 };
 type Sponsor = { id: string; name: string; sponsor_title: string | null; logo_url: string | null; display_order: number };
@@ -42,6 +42,7 @@ function playerDetails(player: Player, fields: ProjectorPlayerField[], showCateg
   return [
     ...(showCategory && category ? [{ label: "Category", value: category }] : []),
     ...(fields.includes("skill") && role ? [{ label: "Player Role", value: role }] : []),
+    ...(fields.includes("age") && player.age !== null ? [{ label: "Age", value: String(player.age) }] : []),
     ...(fields.includes("batting_style") && player.batting_style?.trim() ? [{ label: "Batting style", value: player.batting_style.trim() }] : []),
     ...(fields.includes("bowling_style") && player.bowling_style?.trim() ? [{ label: "Bowling style", value: player.bowling_style.trim() }] : []),
     ...(fields.includes("previous_team") && player.previous_team?.trim() ? [{ label: "Previous team", value: player.previous_team.trim() }] : []),
@@ -367,7 +368,7 @@ export default function AuctionProjector({ slug }: { slug: string }) {
               <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                 <button type="button" onClick={() => setSelectedTeamId(null)} className="shrink-0 rounded-lg bg-white/15 px-3 py-2 text-xs font-bold hover:bg-white/25">← Back to teams</button>
                 <TeamMark name={selectedTeam.name} logoUrl={selectedTeam.logo_url} size="sm" />
-                <h2 className="min-w-0 truncate text-lg font-black sm:text-2xl">{selectedTeam.name} Squad</h2>
+                <h2 className="min-w-0 truncate text-lg font-black sm:text-2xl">{selectedTeam.name}</h2>
               </div>
               <div className="flex shrink-0 items-stretch gap-2 text-center">
                 <div className="auction-theme-accent-border auction-theme-accent-background rounded-lg border px-3 py-1"><p className="auction-theme-accent-text text-[9px] font-bold uppercase tracking-wide">Squad size</p><p className="text-sm font-black text-white sm:text-lg">{displayedPlayers.length}/{tournament.max_squad_size}</p></div>

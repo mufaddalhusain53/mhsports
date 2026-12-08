@@ -19,7 +19,7 @@ import { supabase } from "@/lib/supabase/client";
 type Team = { id: string; name: string; slug: string; logo_url: string | null; points_remaining: number; rtm_count: number };
 type Player = {
   id: string; player_number: number; full_name: string; category: string; category_id: string; role: string | null;
-  batting_style: string | null; bowling_style: string | null; previous_team: string | null; photo_url: string | null;
+  age: number | null; batting_style: string | null; bowling_style: string | null; previous_team: string | null; photo_url: string | null;
   status: "available" | "sold" | "unsold"; sold_team_id: string | null; sold_price: number | null; rtm_team_id: string | null; is_on_hold: boolean;
 };
 type Sponsor = { id: string; name: string; sponsor_title: string | null; logo_url: string | null; website_url: string | null; display_order: number };
@@ -32,7 +32,7 @@ type Tournament = {
   tournament_logo_url: string | null; organizer_logo_urls: string[]; projector_player_fields: ProjectorPlayerField[]; show_player_category: boolean; projector_theme: ProjectorTheme; color_theme: AuctionColorTheme; viewer_squad_view: ViewerSquadView;
 };
 type AuctionData = { tournament: Tournament; teams: Team[]; players: Player[]; sponsors: Sponsor[]; categories: AuctionCategory[] };
-type PlayerFormData = Omit<Player, "category_id" | "status" | "sold_team_id" | "sold_price" | "rtm_team_id" | "is_on_hold">;
+type PlayerFormData = Omit<Player, "category_id" | "status" | "sold_team_id" | "sold_price" | "rtm_team_id" | "is_on_hold"> & { whatsapp_number: string };
 type TeamFormData = Pick<Team, "id" | "name" | "logo_url" | "rtm_count">;
 type SponsorFormData = Sponsor;
 type CategoryFormData = { id: string; name: string; basePrice: string; minPlayers: string; maxPlayers: string };
@@ -164,6 +164,7 @@ function playerImportRow(row: Record<string, unknown>, index: number) {
     full_name: field(row, ["fullname", "playername", "name", "player"]) || `${firstName} ${lastName}`.trim(),
     category: field(row, ["category", "grade", "group", "auctioncategory", "type"]) || role,
     role,
+    age: field(row, ["age", "playerage"]) ? Number(field(row, ["age", "playerage"])) : null,
     batting_style: field(row, ["battingstyle", "battinghand"]),
     bowling_style: field(row, ["bowlingstyle", "bowlingtype"]),
     previous_team: field(row, ["previousteam", "season1team", "currentteam", "team"]),
@@ -222,6 +223,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   const [playerPoolExpanded, setPlayerPoolExpanded] = useState(false);
   const [bidDraft, setBidDraft] = useState<{ key: string; value: string } | null>(null);
   const [editingPlayer, setEditingPlayer] = useState<PlayerFormData | null>(null);
+  const [originalPlayerPhone, setOriginalPlayerPhone] = useState("");
   const [editingTeam, setEditingTeam] = useState<TeamFormData | null>(null);
   const [editingSponsor, setEditingSponsor] = useState<SponsorFormData | null>(null);
   const [pendingReauctionPlayer, setPendingReauctionPlayer] = useState<Player | null>(null);
@@ -791,8 +793,9 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
       const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: "" });
       if (!rows.length) throw new Error("No player rows found in the first worksheet.");
       const players = rows.map(playerImportRow);
-      if (players.some((player) => !player.full_name || !player.category || !Number.isInteger(player.player_number) || player.player_number < 1)) {
-        throw new Error("Each row needs a Name and Category; Player Number is optional and defaults to its row number.");
+      if (players.some((player) => !player.full_name || !player.category || !Number.isInteger(player.player_number) || player.player_number < 1 ||
+          (player.age !== null && (!Number.isInteger(player.age) || player.age < 1 || player.age > 100)))) {
+        throw new Error("Each row needs a Name and Category; Player Number is optional and defaults to its row number. Age must be a whole number from 1 to 100.");
       }
       const response = await fetch(`/api/admin/auctions/${encodeURIComponent(slug)}/players`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ players }),
@@ -812,11 +815,29 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   function downloadPlayerTemplate() {
     const workbook = XLSX.utils.book_new();
     const worksheet = XLSX.utils.aoa_to_sheet([
-      ["Player Number", "Name", "Category", "Role", "Batting Style", "Bowling Style", "Previous Team", "Photo URL", "WhatsappNumber", "PlayerConsent"],
+      ["Player Number", "Name", "Category", "Role", "Age", "Batting Style", "Bowling Style", "Previous Team", "Photo URL", "WhatsappNumber", "PlayerConsent"],
     ]);
-    worksheet["!cols"] = [{ wch: 16 }, { wch: 28 }, { wch: 20 }, { wch: 20 }, { wch: 22 }, { wch: 22 }, { wch: 20 }, { wch: 50 }, { wch: 20 }, { wch: 16 }];
+    worksheet["!cols"] = [{ wch: 16 }, { wch: 28 }, { wch: 20 }, { wch: 20 }, { wch: 10 }, { wch: 22 }, { wch: 22 }, { wch: 20 }, { wch: 50 }, { wch: 20 }, { wch: 16 }];
     XLSX.utils.book_append_sheet(workbook, worksheet, "Players");
     XLSX.writeFile(workbook, `${slug}-auction-player-template.xlsx`);
+  }
+
+  async function openPlayerEditor(player: Player) {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/auctions/${encodeURIComponent(slug)}/players?playerId=${encodeURIComponent(player.id)}`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to load the player's mobile number.");
+      if (result.whatsapp_number !== null && typeof result.whatsapp_number !== "string") throw new Error("Invalid mobile number response.");
+      const phone = result.whatsapp_number ?? "";
+      setOriginalPlayerPhone(phone);
+      setEditingPlayer({ id: player.id, player_number: player.player_number, full_name: player.full_name, category: player.category, role: player.role, age: player.age, batting_style: player.batting_style, bowling_style: player.bowling_style, previous_team: player.previous_team, photo_url: player.photo_url, whatsapp_number: phone });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to load the player's mobile number.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function savePlayer(event: React.FormEvent<HTMLFormElement>) {
@@ -825,10 +846,11 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
     setBusy(true);
     setError("");
     try {
+      const { whatsapp_number, ...player } = editingPlayer;
       const response = await fetch(`/api/admin/auctions/${encodeURIComponent(slug)}/players`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editingPlayer),
+        body: JSON.stringify(whatsapp_number === originalPlayerPhone ? player : { ...player, whatsapp_number }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to update player.");
@@ -1314,7 +1336,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
           <div className="max-h-[420px] overflow-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="sticky top-0 bg-slate-100 text-xs uppercase text-slate-600"><tr><th className="p-3">#</th><th className="p-3">Player</th><th className="p-3">Category</th><th className="p-3">Status</th>{whatsappEnabled && <th className="p-3">WhatsApp</th>}<th className="p-3">Actions</th></tr></thead>
-              <tbody>{data.players.map((player) => <tr key={player.id} className="border-t border-slate-100"><td className="p-3 font-bold">{player.player_number}</td><td className="p-3 font-semibold"><PlayerName key={player.photo_url} player={player} /></td><td className="p-3">{player.category}</td><td className="p-3 capitalize">{player.status}</td>{whatsappEnabled && <td className="p-3"><WhatsappStatusBadge status={whatsappByPlayer.get(player.id)} /></td>}<td className="p-3"><div className="flex gap-2"><button type="button" disabled={busy} onClick={() => setEditingPlayer({ id: player.id, player_number: player.player_number, full_name: player.full_name, category: player.category, role: player.role, batting_style: player.batting_style, bowling_style: player.bowling_style, previous_team: player.previous_team, photo_url: player.photo_url })} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold hover:bg-slate-50 disabled:opacity-50">Edit player</button>{data.tournament.status === "setup" && <button type="button" disabled={busy} onClick={() => setPendingDeletePlayer(player)} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-50">Delete</button>}</div></td></tr>)}</tbody>
+              <tbody>{data.players.map((player) => <tr key={player.id} className="border-t border-slate-100"><td className="p-3 font-bold">{player.player_number}</td><td className="p-3 font-semibold"><PlayerName key={player.photo_url} player={player} /></td><td className="p-3">{player.category}</td><td className="p-3 capitalize">{player.status}</td>{whatsappEnabled && <td className="p-3"><WhatsappStatusBadge status={whatsappByPlayer.get(player.id)} /></td>}<td className="p-3"><div className="flex gap-2"><button type="button" disabled={busy} onClick={() => void openPlayerEditor(player)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold hover:bg-slate-50 disabled:opacity-50">Edit player</button>{data.tournament.status === "setup" && <button type="button" disabled={busy} onClick={() => setPendingDeletePlayer(player)} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-50">Delete</button>}</div></td></tr>)}</tbody>
             </table>
           </div>
         </section>}
@@ -1483,7 +1505,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
                 <td className="px-4 py-4"><div className="flex flex-wrap gap-2">
                   <button type="button" disabled={busy || data.tournament.status !== "live" || currentPlayer?.id === player.id || player.is_on_hold} onClick={() => void selectPlayerFromTable(player)} className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-bold text-orange-800 transition hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50">{currentPlayer?.id === player.id ? "On block" : player.status === "available" ? "Call player" : "Re-auction"}</button>
                   {player.status === "available" && <button type="button" aria-label={`${player.is_on_hold ? "Release" : "Hold"} ${player.full_name}`} disabled={busy || currentPlayer?.id === player.id} title={currentPlayer?.id === player.id ? "The player on the block cannot be held." : undefined} onClick={() => void setPlayerHold(player)} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50">{player.is_on_hold ? "Release hold" : "Hold player"}</button>}
-                  <button type="button" disabled={busy} onClick={() => setEditingPlayer({ id: player.id, player_number: player.player_number, full_name: player.full_name, category: player.category, role: player.role, batting_style: player.batting_style, bowling_style: player.bowling_style, previous_team: player.previous_team, photo_url: player.photo_url })} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50">Edit</button>
+                  <button type="button" disabled={busy} onClick={() => void openPlayerEditor(player)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50">Edit</button>
                 </div></td>
               </tr>)}</tbody>
             </table>
@@ -1600,9 +1622,11 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
               <label className="text-xs font-bold text-slate-600">Full name<input value={editingPlayer.full_name} onChange={(event) => updateEditingPlayer("full_name", event.target.value)} className={inputClass} maxLength={160} required /></label>
               <label className="text-xs font-bold text-slate-600">Category<select value={editingPlayer.category} onChange={(event) => updateEditingPlayer("category", event.target.value)} className={inputClass} required disabled={busy}>{data.categories.map((category) => <option key={category.id} value={category.name}>{category.name}</option>)}</select></label>
               <label className="text-xs font-bold text-slate-600">Role<input value={editingPlayer.role ?? ""} onChange={(event) => updateEditingPlayer("role", event.target.value || null)} className={inputClass} maxLength={100} /></label>
+              <label className="text-xs font-bold text-slate-600">Age<input type="number" min={1} max={100} step={1} value={editingPlayer.age ?? ""} onChange={(event) => updateEditingPlayer("age", event.target.value === "" ? null : Number(event.target.value))} className={inputClass} /></label>
               <label className="text-xs font-bold text-slate-600">Batting style<input value={editingPlayer.batting_style ?? ""} onChange={(event) => updateEditingPlayer("batting_style", event.target.value || null)} className={inputClass} maxLength={100} /></label>
               <label className="text-xs font-bold text-slate-600">Bowling style<input value={editingPlayer.bowling_style ?? ""} onChange={(event) => updateEditingPlayer("bowling_style", event.target.value || null)} className={inputClass} maxLength={100} /></label>
               <label className="text-xs font-bold text-slate-600">Previous team<input value={editingPlayer.previous_team ?? ""} onChange={(event) => updateEditingPlayer("previous_team", event.target.value || null)} className={inputClass} maxLength={120} /></label>
+              <label className="text-xs font-bold text-slate-600">WhatsApp mobile number<input type="tel" value={editingPlayer.whatsapp_number} onChange={(event) => updateEditingPlayer("whatsapp_number", event.target.value)} className={inputClass} placeholder="+919876543210" pattern="\+[1-9][0-9]{6,14}" title="Enter + followed by the country code and number." /><span className="mt-1 block font-normal">Include + and country code. Existing notification consent is unchanged.</span></label>
               <label className="text-xs font-bold text-slate-600">Player photo URL<input value={editingPlayer.photo_url ?? ""} onChange={(event) => updateEditingPlayer("photo_url", event.target.value || null)} className={inputClass} /></label>
               <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
                 {editingPlayer.photo_url && <AuctionImage src={editingPlayer.photo_url} alt={`${editingPlayer.full_name} photo preview`} width={64} height={64} className="h-16 w-16 rounded-lg border border-slate-200 object-cover" />}

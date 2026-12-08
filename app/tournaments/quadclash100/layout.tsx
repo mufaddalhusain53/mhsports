@@ -11,18 +11,18 @@ export const metadata: Metadata = {
     description,
     siteName: "QuadClash 100",
     type: "website",
-    images: [{ url: "/quadclash100-logo.png", alt: "QuadClash 100 logo" }],
+    images: [{ url: "/quadclash100-season2-logo.png", alt: "QuadClash 100 logo" }],
   },
   twitter: {
     card: "summary",
     title: "QuadClash 100",
     description,
-    images: ["/quadclash100-logo.png"],
+    images: ["/quadclash100-season2-logo.png"],
   },
   icons: {
-    icon: "/quadclash100-logo.png",
-    shortcut: "/quadclash100-logo.png",
-    apple: "/quadclash100-logo.png",
+    icon: "/quadclash100-season2-logo.png",
+    shortcut: "/quadclash100-season2-logo.png",
+    apple: "/quadclash100-season2-logo.png",
   },
 };
 
