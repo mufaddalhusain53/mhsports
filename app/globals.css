@@ -34,6 +34,32 @@ body {
   display: none;
 }
 
+.registration-select-options {
+  scrollbar-width: thin;
+  scrollbar-color: #a21caf #fae8ff;
+  -ms-overflow-style: auto;
+}
+
+.registration-select-options::-webkit-scrollbar {
+  display: block;
+  width: 8px;
+}
+
+.registration-select-options::-webkit-scrollbar-track {
+  background: #fae8ff;
+  border-radius: 9999px;
+}
+
+.registration-select-options::-webkit-scrollbar-thumb {
+  background: #a21caf;
+  border: 2px solid #fae8ff;
+  border-radius: 9999px;
+}
+
+.registration-select-options::-webkit-scrollbar-thumb:hover {
+  background: #86198f;
+}
+
 @keyframes auction-loading-bar {
   from { transform: translateX(-100%); }
   to { transform: translateX(300%); }

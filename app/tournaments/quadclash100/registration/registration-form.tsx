@@ -159,6 +159,8 @@ function SelectField({
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
+  const listboxRef = useRef<HTMLDivElement>(null);
+  const keyboardNavigationRef = useRef(true);
   const id = useId();
   const labelId = `${id}-label`;
   const triggerId = `${id}-trigger`;
@@ -184,7 +186,23 @@ function SelectField({
       document.removeEventListener("pointerdown", closeOnOutsidePointer);
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen || !keyboardNavigationRef.current) return;
+    const listbox = listboxRef.current;
+    const option = document.getElementById(activeOptionId);
+    if (!listbox || !option) return;
+
+    const listRect = listbox.getBoundingClientRect();
+    const optionRect = option.getBoundingClientRect();
+    if (optionRect.top < listRect.top) {
+      listbox.scrollTop -= listRect.top - optionRect.top;
+    } else if (optionRect.bottom > listRect.bottom) {
+      listbox.scrollTop += optionRect.bottom - listRect.bottom;
+    }
+  }, [activeOptionId, isOpen]);
+
   function openList() {
+    keyboardNavigationRef.current = true;
     setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
     setIsOpen(true);
   }
@@ -196,6 +214,7 @@ function SelectField({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    keyboardNavigationRef.current = true;
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
@@ -249,7 +268,7 @@ function SelectField({
   return (
     <div
       ref={rootRef}
-      className="relative block text-sm font-bold text-slate-700"
+      className="relative block text-sm font-bold text-slate-700 lg:col-span-3"
     >
       <label
         id={labelId}
@@ -334,10 +353,11 @@ function SelectField({
             <span>Choose {label}</span>
           </div>
           <div
+            ref={listboxRef}
             id={listboxId}
             role="listbox"
             aria-labelledby={labelId}
-            className="max-h-64 overflow-y-auto"
+            className="registration-select-options max-h-64 overflow-y-auto"
           >
             {options.map((option, index) => {
               const selected = value === option;
@@ -349,7 +369,10 @@ function SelectField({
                   role="option"
                   aria-selected={selected}
                   tabIndex={-1}
-                  onMouseMove={() => setActiveIndex(index)}
+                  onMouseMove={() => {
+                    keyboardNavigationRef.current = false;
+                    setActiveIndex(index);
+                  }}
                   onClick={() => chooseOption(option)}
                   className={`my-0.5 flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
                     selected
@@ -686,8 +709,8 @@ export default function QuadClashRegistrationForm() {
       </header>
 
       <form onSubmit={submitRegistration} className="space-y-5 p-4 sm:p-6">
-        <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-6">
+          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700 lg:col-span-3">
             <span className="flex items-center gap-2">
               <span aria-hidden="true">👤</span> First Name
               <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
@@ -701,7 +724,7 @@ export default function QuadClashRegistrationForm() {
               className={inputClassName}
             />
           </label>
-          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700">
+          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700 lg:col-span-3">
             <span className="flex items-center gap-2">
               <span aria-hidden="true">🪪</span> Last Name
               <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
@@ -738,7 +761,7 @@ export default function QuadClashRegistrationForm() {
               />
             </span>
           </label>
-          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700">
+          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700 lg:col-span-2">
             <span className="flex items-center gap-2">
               <span aria-hidden="true">🪪</span> ITS ID
               <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
@@ -755,7 +778,7 @@ export default function QuadClashRegistrationForm() {
               className={inputClassName}
             />
           </label>
-          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700">
+          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700 lg:col-span-2">
             <span className="flex items-center gap-2">
               <span aria-hidden="true">🎂</span> Age
               <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
@@ -804,7 +827,7 @@ export default function QuadClashRegistrationForm() {
             invalid={invalidSelects.includes("bowling_style")}
             onValueChange={() => clearSelectError("bowling_style")}
           />
-          <div className="col-span-2">
+          <div className="col-span-2 lg:col-span-6">
             <div className="block text-[13px] font-extrabold tracking-wide text-slate-700">
               <span
                 id="player-photo-label"
