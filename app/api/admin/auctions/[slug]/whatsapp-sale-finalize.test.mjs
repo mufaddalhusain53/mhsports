@@ -14,7 +14,8 @@ function handler({ config = { token: "token", phoneNumberId: "123" }, results = 
     "next/server": { NextResponse: Response, after: (callback) => scheduled.push(callback) },
     "@/lib/admin/auth": { isAdminAuthenticated: async () => authenticated },
     "@/lib/supabase/admin": { supabaseAdmin: { rpc: async (name, args) => { calls.push({ name, args }); return results.shift() ?? { data: null, error: null }; } } },
-    "@/lib/whatsapp/sale-test": { saleTestConfig: () => config, dispatchSaleTest: async (...args) => dispatches.push(args) },
+    "@/lib/auction/domains": { AUCTION_DOMAIN: "beyondauctions.vercel.app" },
+    "@/lib/whatsapp/sale": { saleTestConfig: () => config, dispatchSaleTest: async (...args) => dispatches.push(args) },
     "@/lib/auction/projector-fields": {}, "@/lib/auction/projector-theme": {},
     "@/lib/auction/color-theme": {}, "@/lib/auction/viewer-squad-view": {},
   };
@@ -31,7 +32,19 @@ function request(result) {
 }
 
 test("a committed live sale schedules one recorded test after the response", async () => {
-  const api = handler({ results: [{ data: { test_id: "event", tracking_failed: false }, error: null }] });
+  const api = handler({ results: [{
+    data: {
+      test_id: "event",
+      tracking_failed: false,
+      template_data: {
+        tournament_name: "Tournament",
+        player_name: "Player",
+        team_name: "Team",
+        auction_value: 1000,
+      },
+    },
+    error: null,
+  }] });
   const response = await api.PATCH(request("sold"), context);
   assert.equal(response.status, 200);
   assert.equal(api.calls[0].name, "auction_finalize_player_with_whatsapp_test_v2");
@@ -40,6 +53,13 @@ test("a committed live sale schedules one recorded test after the response", asy
   assert.equal(api.dispatches.length, 0);
   await api.scheduled[0]();
   assert.equal(api.dispatches[0][0], "event");
+  assert.deepEqual(api.dispatches[0][2], {
+    tournamentName: "Tournament",
+    playerName: "Player",
+    teamName: "Team",
+    auctionValue: "1000",
+    auctionLink: "https://beyondauctions.vercel.app/auction/bcl1",
+  });
 });
 
 test("trial sales, unsold results and disabled tests do not schedule sends", async () => {

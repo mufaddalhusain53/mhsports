@@ -14,7 +14,11 @@ function loginForm(auction, location) {
   const exports = {};
   const react = { ...React, useState: (initial) => [initial, () => {}] };
   new Function("require", "exports", "window", "fetch", code)(
-    (name) => name === "react" ? react : require(name),
+    (name) => {
+      if (name === "react") return react;
+      if (name === "@/lib/beyond-boundaries-contact") return require("../../lib/beyond-boundaries-contact.ts");
+      return require(name);
+    },
     exports,
     { location },
     async () => ({ ok: true, json: async () => ({}) }),

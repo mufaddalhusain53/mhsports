@@ -124,7 +124,7 @@ export default async function AdminPage() {
               className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
             >
               <div className="flex items-center gap-4">
-                <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-100 bg-slate-50 p-1.5">
+                <span className={`grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-100 p-1.5 ${page.tournament === "QuadClash 100" ? "bg-white" : "bg-slate-50"}`}>
                   {page.logo
                     ? <Image src={page.logo} alt="" width={64} height={64} className="h-full w-full object-contain" />
                     : <span aria-hidden="true" className="text-lg font-black text-slate-500">MT</span>}

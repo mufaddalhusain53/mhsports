@@ -10,7 +10,7 @@ function handler(authenticated) {
   const dependencies = {
     "next/server": { NextResponse: Response },
     "@/lib/admin/auth": { isAdminAuthenticated: async () => authenticated },
-    "@/lib/whatsapp/sale-test": { saleTestConfig: () => ({ token: "secret", phoneNumberId: "123" }) },
+    "@/lib/whatsapp/sale": { saleTestConfig: () => ({ token: "secret", phoneNumberId: "123" }) },
     "@/lib/supabase/admin": { supabaseAdmin: { from: (table) => table === "auction_tournaments"
       ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: "t", whatsapp_notifications_enabled: true }, error: null }) }) }) }
       : { select: () => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: [{ id: "e", player_id: "p", status: "accepted", created_at: "2026-01-02" }, { id: "old", player_id: "p", status: "rejected", created_at: "2026-01-01" }], error: null }) }) }) }) } } },

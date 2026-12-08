@@ -45,6 +45,7 @@ test("public navigation moves the admin link to the footer", () => {
     if (name === "next/link") return { __esModule: true, default: "a" };
     if (name === "@/lib/tournament-features") return { INTER_MOHALLA_ENABLED: false };
     if (name === "@/lib/auction/domains") return require("../../lib/auction/domains.ts");
+    if (name === "@/lib/beyond-boundaries-contact") return require("../../lib/beyond-boundaries-contact.ts");
     return require(name);
   });
   const Footer = compile("./Footer.tsx", (name) => {
@@ -70,6 +71,7 @@ test("desktop and mobile Live Auctions links use the appropriate origin", () => 
       if (name === "next/link") return { __esModule: true, default: "a" };
       if (name === "@/lib/tournament-features") return { INTER_MOHALLA_ENABLED: false };
       if (name === "@/lib/auction/domains") return require("../../lib/auction/domains.ts");
+      if (name === "@/lib/beyond-boundaries-contact") return require("../../lib/beyond-boundaries-contact.ts");
       return require(name);
     });
     const html = renderToStaticMarkup(React.createElement(Navbar, { brand }));
@@ -82,6 +84,7 @@ test("navigation selects the corresponding logo and home link for each brand", (
     if (name === "next/link") return { __esModule: true, default: "a" };
     if (name === "@/lib/tournament-features") return { INTER_MOHALLA_ENABLED: false };
     if (name === "@/lib/auction/domains") return require("../../lib/auction/domains.ts");
+    if (name === "@/lib/beyond-boundaries-contact") return require("../../lib/beyond-boundaries-contact.ts");
     return require(name);
   });
   for (const [brand, href, logo, label] of [
@@ -91,6 +94,7 @@ test("navigation selects the corresponding logo and home link for each brand", (
   ]) {
     const html = renderToStaticMarkup(React.createElement(Navbar, { brand }));
     assert.ok(html.includes(`href="${href}"`));
-    assert.ok(html.includes(`src="${logo}" alt="${label}"`));
+    const alt = brand === "admin" ? "" : label;
+    assert.ok(html.includes(`src="${logo}" alt="${alt}"`));
   }
 });

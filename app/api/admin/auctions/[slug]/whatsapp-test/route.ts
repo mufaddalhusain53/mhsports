@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin/auth";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { saleTestConfig } from "@/lib/whatsapp/sale-test";
+import { saleTestConfig } from "@/lib/whatsapp/sale";
 
 type Context = { params: Promise<{ slug: string }> };
 

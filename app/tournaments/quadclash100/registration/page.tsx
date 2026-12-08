@@ -14,7 +14,6 @@ export default function Registration() {
       <div className="mx-auto max-w-5xl">
         <RegistrationHeader
           title="Join the Player Pool"
-          description="Add your details and playing profile to register for QuadClash 100 Season 2."
         />
 
         <section

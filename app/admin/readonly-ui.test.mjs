@@ -23,6 +23,7 @@ function renderComponent(path, states, readOnly) {
   new Function("require", "exports", code)((name) => {
     if (name === "react") return react;
     if (name === "@/lib/jersey-options") return require("../../lib/jersey-options.ts");
+    if (name === "@/lib/beyond-boundaries-contact") return require("../../lib/beyond-boundaries-contact.ts");
     if (name === "@/app/components/AuctionImage") {
       return {
         __esModule: true,

@@ -6,7 +6,7 @@ export default function RegistrationHeader({
   description,
 }: {
   title: string;
-  description: string;
+  description?: string;
 }) {
   return (
     <>
@@ -19,13 +19,15 @@ export default function RegistrationHeader({
       <header className="relative mt-5 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-slate-950 via-indigo-950 to-fuchsia-950 p-6 text-white shadow-xl sm:p-8">
         <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full bg-fuchsia-500/20 blur-3xl" />
         <div className="relative flex flex-col items-center gap-5 text-center sm:flex-row sm:gap-7 sm:text-left">
-          <div className="shrink-0 rounded-2xl border border-white bg-white p-2 shadow-lg shadow-black/10">
-            <TournamentLogo tournament="quadclash100" className="h-24 w-24 sm:h-32 sm:w-32" />
-          </div>
+          <TournamentLogo tournament="quadclash100" className="h-24 w-24 sm:h-32 sm:w-32" />
           <div>
             <p className="text-xs font-black uppercase tracking-[0.2em] text-fuchsia-200">QuadClash 100 · Season 2</p>
             <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">{title}</h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-slate-200 sm:text-base">{description}</p>
+            {description && (
+              <p className="mt-3 max-w-xl text-sm leading-6 text-slate-200 sm:text-base">
+                {description}
+              </p>
+            )}
           </div>
         </div>
       </header>

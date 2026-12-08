@@ -18,7 +18,7 @@ export function saleTestConfig(): TestConfig {
   return { token };
 }
 
-const templateLanguage = "en";
+const templateLanguage = "en_US";
 
 type ReadyConfig = Extract<TestConfig, { token: string }>;
 type Outcome = "accepted" | "rejected" | "uncertain" | "no_consent" | "no_number" | "contact_error" | "disabled" | "settings_error";

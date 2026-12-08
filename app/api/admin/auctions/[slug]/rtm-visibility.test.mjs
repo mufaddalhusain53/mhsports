@@ -32,7 +32,8 @@ function createHandler({ authenticated = true, updateError = null, updated = tru
     "@/lib/auction/projector-theme": themeExports,
     "@/lib/auction/color-theme": colorThemeExports,
     "@/lib/auction/viewer-squad-view": squadViewExports,
-    "@/lib/whatsapp/sale-test": { saleTestConfig: () => ({ enabled: false }) },
+    "@/lib/auction/domains": { AUCTION_DOMAIN: "beyondauctions.vercel.app" },
+    "@/lib/whatsapp/sale": { saleTestConfig: () => ({ enabled: false }) },
     "@/lib/supabase/admin": {
       supabaseAdmin: {
         rpc: async (name, args) => { calls.push({ name, args }); return { error: rpcError }; },
@@ -101,7 +102,8 @@ function createReauctionHandler({ authenticated = true, updateError = null } = {
     "@/lib/auction/projector-theme": themeExports,
     "@/lib/auction/color-theme": colorThemeExports,
     "@/lib/auction/viewer-squad-view": squadViewExports,
-    "@/lib/whatsapp/sale-test": { saleTestConfig: () => ({ enabled: false }) },
+    "@/lib/auction/domains": { AUCTION_DOMAIN: "beyondauctions.vercel.app" },
+    "@/lib/whatsapp/sale": { saleTestConfig: () => ({ enabled: false }) },
     "@/lib/supabase/admin": {
       supabaseAdmin: {
         from(table) {

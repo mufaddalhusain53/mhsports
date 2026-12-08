@@ -22,7 +22,7 @@ export default function TournamentLogo({
 }: TournamentLogoProps) {
   const logo = logos[tournament];
 
-  return (
+  const image = (
     <Image
       src={logo.src}
       alt={`${logo.alt} logo`}
@@ -31,4 +31,10 @@ export default function TournamentLogo({
       className={`object-contain ${className}`}
     />
   );
+
+  return tournament === "quadclash100" ? (
+    <span className="inline-flex shrink-0 rounded-2xl border border-white bg-white p-2 shadow-sm">
+      {image}
+    </span>
+  ) : image;
 }

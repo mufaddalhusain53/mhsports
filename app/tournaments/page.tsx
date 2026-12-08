@@ -74,7 +74,7 @@ export default function TournamentsPage() {
                     alt={`${tournament.name} logo`}
                     width={180}
                     height={180}
-                    className="h-32 w-32 object-contain sm:h-36 sm:w-36"
+                    className={`h-32 w-32 object-contain sm:h-36 sm:w-36 ${tournament.name === "QuadClash 100" ? "rounded-2xl bg-white p-2 shadow-sm" : ""}`}
                   />
                 ) : (
                   <div className="grid h-32 w-32 place-items-center text-5xl sm:h-36 sm:w-36" aria-hidden="true">

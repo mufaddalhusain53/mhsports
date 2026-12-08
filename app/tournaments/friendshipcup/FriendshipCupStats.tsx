@@ -19,12 +19,15 @@ const SEASONS = [
   { season: 7, id: "2206973" }
 ];
 const CATEGORIES: Category[] = ["Batting", "Bowling", "Fielding", "MVP"];
-const FILE_CATEGORY: Record<Category, string> = {
-  Batting: "batting",
-  Bowling: "bowling",
-  Fielding: "fielding",
-  MVP: "mvp",
-};
+
+function defaultSortKey(category: Category) {
+  return {
+    Batting: "total_runs",
+    Bowling: "total_wickets",
+    Fielding: "total_dismissal",
+    MVP: "total",
+  }[category];
+}
 
 const COLUMNS: Record<Category, Column[]> = {
   Batting: [
@@ -287,12 +290,6 @@ export default function FriendshipCupStats() {
       .sort((a, b) => numberOf(b, mainKey) - numberOf(a, mainKey)).slice(0, 3);
   }, [allSeasonRows, category, data, season]);
 
-  useEffect(() => {
-    const defaultSort = category === "Batting" ? "total_runs" : category === "Bowling" ? "total_wickets" : category === "Fielding" ? "total_dismissal" : "total";
-    setSortKey(defaultSort);
-    setSortDirection("desc");
-  }, [category, season]);
-
   return (
     <main className="min-h-screen site-page-surface text-slate-950">
       <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
@@ -310,7 +307,11 @@ export default function FriendshipCupStats() {
             </div>
             <div className="w-full md:max-w-xs">
               <label htmlFor="season-select" className="mb-2 block text-xs font-bold uppercase tracking-[0.18em] text-slate-500">Choose season</label>
-              <select id="season-select" value={season} onChange={(event) => setSeason(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-base font-semibold text-slate-950 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-400/20">
+              <select id="season-select" value={season} onChange={(event) => {
+                setSeason(event.target.value);
+                setSortKey(defaultSortKey(category));
+                setSortDirection("desc");
+              }} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-base font-semibold text-slate-950 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-400/20">
                 <option value="all">All Seasons · Career totals</option>
                 {SEASONS.map(({ season: seasonNumber }) => <option key={seasonNumber} value={String(seasonNumber)}>Season {seasonNumber}</option>)}
               </select>
@@ -344,7 +345,11 @@ export default function FriendshipCupStats() {
           {CATEGORIES.map((item, index) => {
             const active = category === item;
             const icons = ["🏏", "🔴", "🧤", "🏆"];
-            return <button key={item} onClick={() => setCategory(item)} className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3.5 text-sm font-bold transition sm:text-base ${active ? "bg-orange-500 text-white shadow-lg shadow-orange-950/30" : "text-slate-500 hover:bg-slate-100 hover:text-slate-950"}`} aria-pressed={active}><span>{icons[index]}</span>{item}</button>;
+            return <button key={item} onClick={() => {
+              setCategory(item);
+              setSortKey(defaultSortKey(item));
+              setSortDirection("desc");
+            }} className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3.5 text-sm font-bold transition sm:text-base ${active ? "bg-orange-500 text-white shadow-lg shadow-orange-950/30" : "text-slate-500 hover:bg-slate-100 hover:text-slate-950"}`} aria-pressed={active}><span>{icons[index]}</span>{item}</button>;
           })}
         </div>
 

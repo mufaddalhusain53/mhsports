@@ -686,7 +686,7 @@ export default function QuadClashRegistrationForm() {
       </header>
 
       <form onSubmit={submitRegistration} className="space-y-5 p-4 sm:p-6">
-        <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-4 min-[480px]:grid-cols-2">
           <label className="block text-[13px] font-extrabold tracking-wide text-slate-700">
             <span className="flex items-center gap-2">
               <span aria-hidden="true">👤</span> First Name
@@ -715,7 +715,7 @@ export default function QuadClashRegistrationForm() {
               className={inputClassName}
             />
           </label>
-          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700">
+          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700 min-[480px]:col-span-2">
             <span className="flex items-center gap-2">
               <span aria-hidden="true" className="text-base">📱</span> WhatsApp Number
               <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
@@ -740,22 +740,6 @@ export default function QuadClashRegistrationForm() {
           </label>
           <label className="block text-[13px] font-extrabold tracking-wide text-slate-700">
             <span className="flex items-center gap-2">
-              <span aria-hidden="true">🎂</span> Age
-              <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
-            </span>
-            <input
-              name="age"
-              type="number"
-              required
-              min={1}
-              max={100}
-              step={1}
-              inputMode="numeric"
-              className={inputClassName}
-            />
-          </label>
-          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700">
-            <span className="flex items-center gap-2">
               <span aria-hidden="true">🪪</span> ITS ID
               <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
             </span>
@@ -771,12 +755,28 @@ export default function QuadClashRegistrationForm() {
               className={inputClassName}
             />
           </label>
+          <label className="block text-[13px] font-extrabold tracking-wide text-slate-700">
+            <span className="flex items-center gap-2">
+              <span aria-hidden="true">🎂</span> Age
+              <span aria-hidden="true" className="text-base font-black text-red-500">*</span>
+            </span>
+            <input
+              name="age"
+              type="number"
+              required
+              min={1}
+              max={100}
+              step={1}
+              inputMode="numeric"
+              className={inputClassName}
+            />
+          </label>
           <SelectField
-            label="QC 100 Season 1 Team"
+            label="Season 1 Team"
             name="season1_team"
             options={teams}
             icon="🏏"
-            placeholder="Select QC100 Season1 Team"
+            placeholder="Select Season 1 Team"
             invalid={invalidSelects.includes("season1_team")}
             onValueChange={() => clearSelectError("season1_team")}
           />
@@ -804,7 +804,7 @@ export default function QuadClashRegistrationForm() {
             invalid={invalidSelects.includes("bowling_style")}
             onValueChange={() => clearSelectError("bowling_style")}
           />
-          <div className="sm:col-span-2">
+          <div className="min-[480px]:col-span-2">
             <div className="block text-[13px] font-extrabold tracking-wide text-slate-700">
               <span
                 id="player-photo-label"

@@ -6,7 +6,7 @@ import { isProjectorTheme, type ProjectorTheme } from "@/lib/auction/projector-t
 import { isAuctionColorTheme, type AuctionColorTheme } from "@/lib/auction/color-theme";
 import { isViewerSquadView, type ViewerSquadView } from "@/lib/auction/viewer-squad-view";
 import { AUCTION_DOMAIN } from "@/lib/auction/domains";
-import { dispatchSaleTest, saleTestConfig, type SaleTemplateData } from "@/lib/whatsapp/sale-test";
+import { dispatchSaleTest, saleTestConfig, type SaleTemplateData } from "@/lib/whatsapp/sale";
 
 type Context = { params: Promise<{ slug: string }> };
 

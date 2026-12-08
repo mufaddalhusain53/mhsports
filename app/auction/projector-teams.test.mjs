@@ -188,7 +188,7 @@ test("team squads show category, squad size and balance without replacing the pl
     { id: "p2", player_number: 2, full_name: "Player Two", category: " None ", role: null, status: "sold", sold_team_id: "team-0", sold_price: 20 },
   ];
   const html = renderProjector(1, true, { players, playerFields: ["skill"] });
-  assert.match(html, /Team 0 Squad/);
+  assert.match(html, /<h2[^>]*>Team 0<\/h2>/);
   assert.match(html, /Squad size<\/p><p[^>]*>2\/8/);
   assert.match(html, /Balance<\/p><p[^>]*>100/);
   assert.match(html, /Category: <\/span>Gold/);
@@ -201,7 +201,7 @@ test("team squads show category, squad size and balance without replacing the pl
 
 test("empty team squad shows the styled empty state without player cards", () => {
   const html = renderProjector(1, true, { players: [] });
-  assert.match(html, /Team 0 Squad/);
+  assert.match(html, /<h2[^>]*>Team 0<\/h2>/);
   assert.match(html, /Squad update/);
   assert.match(html, /No players picked yet/);
   assert.doesNotMatch(html, /No players in this squad yet/);
