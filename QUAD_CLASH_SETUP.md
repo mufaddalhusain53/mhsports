@@ -9,6 +9,7 @@
 6. Before deploying the registration summary, run `supabase/migrations/202612080005_qc100_registration_summary.sql` in the same project. New registrations receive a private link; only its token hash is stored. Anyone holding the link can view the registration, so players should save it privately.
 7. Registration checks the mobile number and ITS ID before collecting the player profile. A matching pair opens the existing summary, including for registrations made before the summary migration. The pair is held in browser session storage for the current tab rather than placed in the URL. This is not authentication: anyone who knows both details can view that player's summary, even without the private link.
 8. Photos up to 10 MiB are selected and cropped in the browser. The crop retains its source resolution where possible; it is compressed or resized only when necessary to keep the complete submission under 4.4 MB, leaving headroom for Vercel's request limit.
+9. Before deploying the optional jersey-name change, run `supabase/migrations/202612080006_qc100_jersey_name_optional.sql` in the same project. Player Name remains required; a blank Name on Jersey is stored as an empty string.
 
 ## View-only admin
 

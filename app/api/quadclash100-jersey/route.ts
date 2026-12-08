@@ -32,13 +32,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Provide valid jersey request details." }, { status: 400 });
   }
   const { id } = body;
+  if (body.jersey_name !== undefined && typeof body.jersey_name !== "string") {
+    return NextResponse.json({ error: "Check all jersey details." }, { status: 400 });
+  }
   const playerName = typeof body.player_name === "string" ? body.player_name.trim() : "";
   const jerseyName = typeof body.jersey_name === "string" ? body.jersey_name.trim() : "";
   const team = typeof body.team === "string" ? body.team : "";
   const size = typeof body.jersey_size === "string" ? body.jersey_size : "";
   const option = typeof body.jersey_option === "string" ? body.jersey_option : "";
   const amount = jerseyPrice(option);
-  if (!validJerseyId(id) || !playerName || playerName.length > 100 || !jerseyName || jerseyName.length > 100 ||
+  if (!validJerseyId(id) || !playerName || playerName.length > 100 || jerseyName.length > 100 ||
     !jerseyTeams.some((item) => item === team) ||
     !jerseySizes.some((item) => item === size) || !jerseyOptions.some((item) => item.value === option) || amount === undefined) {
     return NextResponse.json({ error: "Check all jersey details." }, { status: 400 });

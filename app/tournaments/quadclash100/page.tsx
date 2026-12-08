@@ -3,7 +3,7 @@ import TournamentLogo from "../../components/TournamentLogo";
 
 const announcements = [
   "QuadClash 100 Season 2 · 20, 21 and 22 March 2027",
-  "QuadClash 100 Season 2 Registration begins on 5 December 2026",
+  "QuadClash 100 Season 2 Registration begins on 10 December 2026 at 11 AM",
   "QuadClash 100 Season 2 Players Auction on 20 January 2027",
 ];
 

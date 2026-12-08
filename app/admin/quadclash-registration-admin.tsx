@@ -22,36 +22,38 @@ type RegisteredPlayer = {
 
 function downloadPlayerExcel(players: RegisteredPlayer[]) {
   const rows = players.map((player, index) => ({
-    "#": index + 1,
-    "First Name": player.first_name,
-    "Last Name": player.last_name,
-    "Phone Number": player.phone_number,
-    Age: player.age,
-    "ITS ID / Ejamat": player.its_id,
-    "QC 100 Season 1 Team": player.season1_team,
+    "Player Number": index + 1,
+    Name: `${player.first_name} ${player.last_name}`.trim(),
+    Category: "",
     Role: player.role,
+    Age: player.age,
     "Batting Style": player.batting_style,
     "Bowling Style": player.bowling_style,
+    "Previous Team": player.season1_team,
+    "Photo URL": player.photo_url,
+    WhatsappNumber: player.phone_number,
+    PlayerConsent: "Yes",
+    "ITS ID / Ejamat": player.its_id,
     "Auction Status": player.auction_available
       ? "Available for auction"
       : "Inactive — not available for auction",
-    "Player Photo": player.photo_url,
     Registered: new Date(player.created_at).toLocaleString("en-IN"),
   }));
   const worksheet = XLSX.utils.json_to_sheet(rows);
   worksheet["!cols"] = [
-    { wch: 6 },
-    { wch: 18 },
-    { wch: 18 },
-    { wch: 18 },
-    { wch: 8 },
-    { wch: 18 },
-    { wch: 26 },
-    { wch: 18 },
+    { wch: 16 },
+    { wch: 28 },
     { wch: 20 },
+    { wch: 20 },
+    { wch: 10 },
     { wch: 22 },
-    { wch: 34 },
+    { wch: 22 },
+    { wch: 26 },
     { wch: 60 },
+    { wch: 20 },
+    { wch: 16 },
+    { wch: 18 },
+    { wch: 34 },
     { wch: 24 },
   ];
   const workbook = XLSX.utils.book_new();

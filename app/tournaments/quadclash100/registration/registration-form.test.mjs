@@ -58,6 +58,7 @@ function createForm({ step = 3, valid = true, phoneInvalid = false, confirmed = 
     if (name === "next/image") return { default: () => null };
     if (name === "next/navigation") return { useRouter: () => ({ replace: (value) => redirects.push(value) }) };
     if (name === "./registration-error") return { default: () => null };
+    if (name === "../registration-select") return { default: () => null };
     if (name === "./summary-contact") return { SUMMARY_CONTACT_STORAGE_KEY: "quadclash100-summary-contact" };
     if (name === "./registration-photo") return withPhoto ? {
       ...photoHelpers,

@@ -6,7 +6,6 @@ export default function JerseyPage() {
     <div className="mx-auto max-w-4xl">
       <RegistrationHeader
         title="QC 100 Season 2 Jersey"
-        description="Share your jersey details and choose your preferred size and sleeve option."
       />
       <JerseyForm />
     </div>

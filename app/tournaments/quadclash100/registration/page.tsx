@@ -79,43 +79,70 @@ export default function Registration() {
             </div>
           </div>
           <div className="px-5 py-6 sm:px-8 sm:py-7">
-            <h3 className="text-base font-black tracking-tight text-slate-900">
-              What’s included?
-            </h3>
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="h-8 w-1 rounded-full bg-fuchsia-600" />
+              <h3 className="text-lg font-black tracking-tight text-slate-900">
+                What’s included?
+              </h3>
+            </div>
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-slate-100 bg-gradient-to-br from-white to-slate-50 p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                <h4 className="font-bold">🏟 Tournament Format</h4>
-                <ul className="mt-2 list-inside list-disc space-y-1 text-sm leading-6 text-slate-600">
+              <div className="rounded-2xl border border-fuchsia-100 bg-gradient-to-br from-fuchsia-50/80 to-white p-5 shadow-sm">
+                <h4 className="flex items-center gap-3 font-extrabold text-slate-950">
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-fuchsia-100 text-lg">🏟</span>
+                  Tournament Format
+                </h4>
+                <ul className="mt-4 space-y-2 text-sm font-medium leading-6 text-slate-700">
                   {tournamentHighlights.map((highlight) => (
-                    <li key={highlight}>{highlight}</li>
+                    <li key={highlight} className="flex items-start gap-2">
+                      <span aria-hidden="true" className="font-black text-fuchsia-700">✓</span>
+                      <span>{highlight}</span>
+                    </li>
                   ))}
                 </ul>
               </div>
-              <div className="rounded-2xl border border-slate-100 bg-gradient-to-br from-white to-slate-50 p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                <h4 className="font-bold">🍴 Food &amp; Accommodation</h4>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Food and stay included for all players.
-                </p>
-                <h4 className="mt-4 font-bold">👕 Kit</h4>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Official tournament jersey provided. Players have to get their
-                  own white tracks.
-                </p>
+              <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/80 to-white p-5 shadow-sm">
+                <div className="flex items-start gap-3">
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-100 text-lg">🍴</span>
+                  <div>
+                    <h4 className="font-extrabold text-slate-950">Food &amp; Accommodation</h4>
+                    <p className="mt-1 text-sm font-medium leading-6 text-slate-700">
+                      Food and stay included for all players.
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 flex items-start gap-3 border-t border-indigo-100 pt-4">
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-100 text-lg">👕</span>
+                  <div>
+                    <h4 className="font-extrabold text-slate-950">Kit</h4>
+                    <p className="mt-1 text-sm font-medium leading-6 text-slate-700">
+                      Jersey will be provided. Players have to get their own tracks.
+                    </p>
+                  </div>
+                </div>
               </div>
-              <div className="rounded-2xl border border-slate-100 bg-gradient-to-br from-white to-slate-50 p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                <h4 className="font-bold">🏊 Extras</h4>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Swimming pool access.
-                </p>
-                <h4 className="mt-4 font-bold">📺 Live Streaming</h4>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  All matches streamed live.
-                </p>
+              <div className="rounded-2xl border border-cyan-100 bg-gradient-to-br from-cyan-50/80 to-white p-5 shadow-sm">
+                <div className="flex items-start gap-3">
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-cyan-100 text-lg">🏊</span>
+                  <div>
+                    <h4 className="font-extrabold text-slate-950">Extras</h4>
+                    <p className="mt-1 text-sm font-medium leading-6 text-slate-700">Swimming pool access.</p>
+                  </div>
+                </div>
+                <div className="mt-4 flex items-start gap-3 border-t border-cyan-100 pt-4">
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-cyan-100 text-lg">📺</span>
+                  <div>
+                    <h4 className="font-extrabold text-slate-950">Live Streaming</h4>
+                    <p className="mt-1 text-sm font-medium leading-6 text-slate-700">All matches streamed live.</p>
+                  </div>
+                </div>
               </div>
-              <div className="rounded-2xl border border-slate-100 bg-gradient-to-br from-white to-slate-50 p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                <h4 className="font-bold">⚡ Experience</h4>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
+              <div className="rounded-2xl border border-indigo-900 bg-gradient-to-br from-indigo-950 via-indigo-900 to-fuchsia-900 p-5 text-white shadow-sm">
+                <h4 className="flex items-center gap-3 font-extrabold">
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15 text-lg">⚡</span>
+                  Experience
+                </h4>
+                <p className="mt-4 text-sm font-medium leading-6 text-indigo-50">
                   A compact, high-intensity cricket tournament with competitive
                   action and great off-field comfort!
                 </p>

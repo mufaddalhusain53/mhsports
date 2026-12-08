@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { countJerseyTeams } from "@/lib/jersey-options";
 
@@ -34,6 +34,8 @@ export default function QuadClashJerseyAdmin({ readOnly }: { readOnly: boolean }
   const [confirming, setConfirming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(true);
+  const [confirmation, setConfirmation] = useState<{ action: "payment" | "delete"; row: JerseyRequest } | null>(null);
+  const confirmationDialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -43,6 +45,16 @@ export default function QuadClashJerseyAdmin({ readOnly }: { readOnly: boolean }
       .finally(() => { if (active) setRefreshing(false); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    const dialog = confirmationDialogRef.current;
+    if (confirmation && dialog && !dialog.open) dialog.showModal();
+  }, [confirmation]);
+
+  function closeConfirmationDialog() {
+    if (confirmationDialogRef.current?.open) confirmationDialogRef.current.close();
+    setConfirmation(null);
+  }
 
   async function refreshRequests() {
     setRefreshing(true);
@@ -74,7 +86,6 @@ export default function QuadClashJerseyAdmin({ readOnly }: { readOnly: boolean }
   }
 
   async function confirmPayment(row: JerseyRequest) {
-    if (!window.confirm(`Confirm that you have verified receipt of ₹${row.amount} for ${row.player_name} (${row.id})?`)) return;
     setConfirming(row.id);
     setStatus("");
     try {
@@ -92,7 +103,6 @@ export default function QuadClashJerseyAdmin({ readOnly }: { readOnly: boolean }
   }
 
   async function deleteRequest(row: JerseyRequest) {
-    if (!window.confirm(`Permanently delete the jersey request for ${row.player_name} (${row.id})? This cannot be undone and will not cancel or refund a payment.`)) return;
     setDeleting(row.id);
     setStatus("");
     try {
@@ -171,7 +181,41 @@ export default function QuadClashJerseyAdmin({ readOnly }: { readOnly: boolean }
       </div>
     </section>}
     {enabled !== null && (rows.length === 0 ? <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm font-semibold text-slate-500">No jersey requests yet.</p> :
-      <div role="region" aria-label="Jersey requests" tabIndex={0} className="overflow-x-auto rounded-xl border border-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"><table className="min-w-[1100px] w-full text-left text-sm"><thead className="bg-slate-100/80 text-slate-600"><tr>{["Reference", "Player", "Jersey name", "Team", "Size", "Option", "Amount", "Status", "Submitted", ...(!readOnly ? ["Action"] : [])].map((item) => <th className="px-4 py-3 font-bold" key={item}>{item}</th>)}</tr></thead><tbody>{rows.map((row) => <tr key={row.id} className="border-t border-slate-100 text-slate-700 hover:bg-slate-50">{[row.id, row.player_name, row.jersey_name, row.team, row.jersey_size, row.jersey_option, `₹${row.amount}`, paymentLabels[row.payment_status], new Date(row.created_at).toLocaleString("en-IN")].map((value, i) => <td className="px-4 py-3" key={i}>{value}</td>)}{!readOnly && <td className="px-4 py-3"><div className="flex gap-2">{row.payment_status === "pending" && row.payment_provider === "manual_qr" && <button type="button" disabled={confirming !== null || deleting !== null || refreshing} onClick={() => void confirmPayment(row)} className="whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 font-bold text-white hover:bg-emerald-700 disabled:opacity-50">{confirming === row.id ? "Saving..." : "Mark paid"}</button>}<button type="button" disabled={confirming !== null || deleting !== null || refreshing} onClick={() => void deleteRequest(row)} className="whitespace-nowrap rounded-lg bg-red-600 px-3 py-2 font-bold text-white hover:bg-red-700 disabled:opacity-50">{deleting === row.id ? "Deleting..." : "Delete"}</button></div></td>}</tr>)}</tbody></table></div>
+      <div role="region" aria-label="Jersey requests" tabIndex={0} className="overflow-x-auto rounded-xl border border-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"><table className="min-w-[1100px] w-full text-left text-sm"><thead className="bg-slate-100/80 text-slate-600"><tr>{["Reference", "Player", "Jersey name", "Team", "Size", "Option", "Amount", "Status", "Submitted", ...(!readOnly ? ["Action"] : [])].map((item) => <th className="px-4 py-3 font-bold" key={item}>{item}</th>)}</tr></thead><tbody>{rows.map((row) => <tr key={row.id} className="border-t border-slate-100 text-slate-700 hover:bg-slate-50">{[row.id, row.player_name, row.jersey_name, row.team, row.jersey_size, row.jersey_option, `₹${row.amount}`, paymentLabels[row.payment_status], new Date(row.created_at).toLocaleString("en-IN")].map((value, i) => <td className="px-4 py-3" key={i}>{value}</td>)}{!readOnly && <td className="px-4 py-3"><div className="flex gap-2">{row.payment_status === "pending" && row.payment_provider === "manual_qr" && <button type="button" disabled={confirming !== null || deleting !== null || refreshing} onClick={() => setConfirmation({ action: "payment", row })} className="whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2 font-bold text-white hover:bg-emerald-700 disabled:opacity-50">{confirming === row.id ? "Saving..." : "Mark paid"}</button>}<button type="button" disabled={confirming !== null || deleting !== null || refreshing} onClick={() => setConfirmation({ action: "delete", row })} className="whitespace-nowrap rounded-lg bg-red-600 px-3 py-2 font-bold text-white hover:bg-red-700 disabled:opacity-50">{deleting === row.id ? "Deleting..." : "Delete"}</button></div></td>}</tr>)}</tbody></table></div>
     )}
+    <dialog
+      ref={confirmationDialogRef}
+      aria-labelledby="confirm-jersey-action-title"
+      aria-describedby="confirm-jersey-action-description"
+      onCancel={(event) => {
+        event.preventDefault();
+        closeConfirmationDialog();
+      }}
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-3xl border-0 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60"
+    >
+      {confirmation && <div className="p-6 sm:p-7">
+        <div aria-hidden="true" className={`grid size-12 place-items-center rounded-2xl text-xl font-black ${confirmation.action === "delete" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>{confirmation.action === "delete" ? "!" : "₹"}</div>
+        <h2 id="confirm-jersey-action-title" className="mt-4 text-xl font-black tracking-tight">{confirmation.action === "delete" ? "Delete Jersey Request" : "Confirm Payment"}</h2>
+        <p id="confirm-jersey-action-description" className="mt-2 text-sm leading-6 text-slate-600">
+          {confirmation.action === "delete"
+            ? "Permanently delete this jersey request? This cannot be undone and will not cancel or refund a payment."
+            : "Have you verified receipt of this payment? Only confirm after checking the payment screenshot and amount."}
+        </p>
+        <dl className="mt-5 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm">
+          <div className="flex justify-between gap-4"><dt className="font-semibold text-slate-500">Player</dt><dd className="min-w-0 break-words text-right font-bold text-slate-900">{confirmation.row.player_name}</dd></div>
+          <div className="flex justify-between gap-4"><dt className="font-semibold text-slate-500">Amount</dt><dd className="font-black text-emerald-700">₹{confirmation.row.amount}</dd></div>
+          <div><dt className="font-semibold text-slate-500">Request reference</dt><dd className="mt-1 break-all font-semibold text-slate-800">{confirmation.row.id}</dd></div>
+        </dl>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" autoFocus onClick={closeConfirmationDialog} className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">Cancel</button>
+          <button type="button" onClick={() => {
+            const { action, row } = confirmation;
+            closeConfirmationDialog();
+            if (action === "delete") void deleteRequest(row);
+            else void confirmPayment(row);
+          }} className={`rounded-xl px-5 py-3 text-sm font-bold text-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 ${confirmation.action === "delete" ? "bg-red-700 hover:bg-red-800 focus-visible:outline-red-700" : "bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-700"}`}>{confirmation.action === "delete" ? "Delete Request" : "Confirm Payment"}</button>
+        </div>
+      </div>}
+    </dialog>
   </section>;
 }
