@@ -262,6 +262,7 @@ test("overview has no connection test and takes the sender's Phone Number ID and
   assert.match(html, /<option value="1541823812340897">Test \(1541823812340897\)<\/option>/);
   assert.match(html, /Template name/);
   assert.match(html, /Template language/);
+  assert.doesNotMatch(html, /Send the approved auction template to sold players|Use the Phone Number ID \(not the phone number\)/);
   assert.match(html, /<option value="en">English<\/option>/);
   assert.match(html, /<option value="en_US" selected="">English \(US\)<\/option>/);
 });

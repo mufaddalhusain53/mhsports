@@ -32,7 +32,7 @@ test("registration export matches the auction template and retains remaining det
   const rows = xlsx.utils.sheet_to_json(workbook.Sheets["QC100 Players"], { header: 1, defval: "" });
   assert.deepEqual(rows[0], [
     "Player Number", "Name", "Category", "Role", "Age", "Batting Style", "Bowling Style",
-    "Previous Team", "Photo URL", "WhatsappNumber", "PlayerConsent", "ITS ID / Ejamat",
+    "Last Season Team", "Photo URL", "WhatsappNumber", "PlayerConsent", "ITS ID / Ejamat",
     "Auction Status", "Registered",
   ]);
   assert.deepEqual(rows[1], [

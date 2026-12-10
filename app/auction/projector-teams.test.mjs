@@ -113,6 +113,45 @@ test("projector uses the tournament color palette", () => {
   }
 });
 
+test("classic player profile uses a responsive detail grid and respects configured fields", () => {
+  const player = { id: "player", player_number: 1, full_name: "Murtuza Bhanpurawala", category: "Gold", role: "Bowling A.R.", age: 34, batting_style: "RH Middle Order", bowling_style: "Off-break", previous_team: "Ezzi United", status: "available", photo_url: null };
+  const options = { tab: "live", players: [player], playerFields: ["skill", "age", "batting_style", "bowling_style", "previous_team"], tournament: { projector_theme: "classic", current_player_id: "player", color_theme: "light-lavender" } };
+  const html = renderProjector(1, false, options);
+  assert.match(html, /aria-label="Player profile" tabindex="0"[^>]*overflow-y-auto/);
+  assert.match(html, /<h3[^>]*>Murtuza Bhanpurawala<\/h3>/);
+  assert.match(html, /<dl class="[^"]*grid-cols-1[^"]*@min-\[18rem\]:grid-cols-2/);
+  for (const [label, value] of [["Category", "Gold"], ["Player Role", "Bowling A.R."], ["Age", "34"], ["Batting style", "RH Middle Order"], ["Bowling style", "Off-break"], ["Last Season Team", "Ezzi United"]]) {
+    assert.match(html, new RegExp(`<dt[^>]*>${label}</dt><dd[^>]*>${value.replace(".", "\\.")}</dd>`));
+  }
+  const limited = renderProjector(1, false, { ...options, showCategory: false, playerFields: ["skill"] });
+  assert.match(limited, /<dt[^>]*>Player Role<\/dt>/);
+  assert.doesNotMatch(limited, /<dt[^>]*>(Category|Age|Batting style|Bowling style|Last Season Team)<\/dt>/);
+  assert.match(renderProjector(1, false, { ...options, players: [{ ...player, full_name: "Murtuza" }] }), /<h3[^>]*>Murtuza<\/h3>/);
+});
+
+test("classic bidding panels retain team, player and result information", () => {
+  const player = { id: "player", player_number: 14, full_name: "Test Player", category: "", status: "available", photo_url: null, rtm_team_id: null };
+  const tournament = { projector_theme: "classic", current_player_id: "player", current_bid_team_id: "team-0", current_bid: 2000 };
+  const options = { tab: "live", players: [player], tournament };
+  const html = renderProjector(1, false, options);
+  assert.match(html, /aria-label="Bidding team" tabindex="0"/);
+  assert.match(html, /data-team="Team 0" data-size="lg"/);
+  assert.match(html, />Max bid<\/p><p[^>]*>100<\/p>/);
+  assert.match(html, />Player bid<\/p><p[^>]*>2,000<\/p>/);
+  assert.match(html, />Player #14<\/p>/);
+  assert.match(html, /Photo unavailable/);
+  for (const [label, count] of [["Sold", 0], ["Unsold", 0], ["Available", 1]]) assert.match(html, new RegExp(`>${count}</p><p[^>]*>${label}</p>`));
+  const sold = renderProjector(1, false, { ...options, players: [{ ...player, status: "sold", sold_team_id: "team-0", sold_price: 3500, rtm_team_id: "team-0", photo_url: "https://example.com/photo.png" }], tournament: { ...tournament, current_bid_team_id: null } });
+  assert.match(sold, />Sold for<\/p><p[^>]*>3,500<\/p>/);
+  assert.match(sold, />RTM<\/div>/);
+  assert.match(sold, /data-team="Team 0" data-size="lg"/);
+  assert.doesNotMatch(sold, /Photo unavailable/);
+  const unsold = renderProjector(1, false, { ...options, players: [{ ...player, status: "unsold" }], tournament: { ...tournament, current_bid_team_id: null } });
+  assert.match(unsold, />Auction result<\/p><p[^>]*>UNSOLD<\/p>/);
+  assert.match(unsold, /Waiting for the first bid/);
+  assert.match(renderProjector(1, false, { ...options, tournament: { ...tournament, current_player_id: null, current_bid_team_id: null } }), /Waiting for next player/);
+});
+
 test("spotlight leaves the center background uncovered and highlights bidding information", () => {
   const player = { id: "player", player_number: 1, full_name: "Player", category: "A", status: "available" };
   for (const colorTheme of ["blue", "light-mint"]) {
@@ -252,4 +291,15 @@ test("dense viewer cards preserve long player details and sale information", () 
   }));
   for (const text of ["A Very Long Player Name", "Category: SuperLongCategory", "All Rounder", "Right hand", "Spin", "Team One · 12,500", "Player bought through RTM"]) assert.ok(html.includes(text));
   assert.match(html, /<h3 class="[^"]*overflow-wrap:anywhere[^"]*">A Very Long Player Name<\/h3>/);
+});
+
+test("compact mobile cards wrap long player details and keep sale information", () => {
+  const player = { player_number: 1, full_name: "AnExceptionallyLongPlayerName", category: "SuperLongCategory", role: "All Rounder", batting_style: "Right hand", bowling_style: "Spin", photo_url: null, status: "sold", sold_team_id: "team-0", sold_price: 12500, rtm_team_id: "team-0" };
+  const html = renderToStaticMarkup(React.createElement(cardExports.default, {
+    player, teams: [{ id: "team-0", name: "Team One" }], rtmEnabled: true,
+    playerFields: ["skill", "batting_style", "bowling_style"], showCategory: true, compactMobile: true,
+  }));
+  for (const text of ["AnExceptionallyLongPlayerName", "Category: SuperLongCategory", "All Rounder", "Right hand", "Spin", "Team One · 12,500", "Player bought through RTM"]) assert.ok(html.includes(text));
+  assert.match(html, /<h3 class="[^"]*overflow-wrap:anywhere[^"]*sm:truncate[^"]*">AnExceptionallyLongPlayerName<\/h3>/);
+  assert.match(html, /class="flex items-center flex-wrap gap-1 sm:flex-nowrap sm:gap-2/);
 });

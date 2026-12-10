@@ -123,13 +123,13 @@ function OverviewSection({ title, description, children }: { title: string; desc
   </details>;
 }
 
-function OverviewSetting({ title, description, icon, children }: { title: string; description: string; icon: SetupTab | "message"; children: React.ReactNode }) {
+function OverviewSetting({ title, description, icon, children }: { title: string; description?: string; icon: SetupTab | "message"; children: React.ReactNode }) {
   return <section className="grid gap-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_6px_20px_-18px_rgba(15,23,42,0.35)] sm:p-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-8">
     <div className="flex items-start gap-3">
       <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-700">
         {icon === "message" ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5"><path d="M5 18 3 21l.7-5A8 8 0 1 1 7 19z" /><path d="M8 11h8M8 14h5" /></svg> : <SetupTabIcon tab={icon} />}
       </span>
-      <div className="min-w-0"><h2 className="text-base font-black text-slate-900">{title}</h2><p className="mt-1 text-sm leading-6 text-slate-500">{description}</p></div>
+      <div className="min-w-0"><h2 className="text-base font-black text-slate-900">{title}</h2>{description && <p className="mt-1 text-sm leading-6 text-slate-500">{description}</p>}</div>
     </div>
     <div className="min-w-0">{children}</div>
   </section>;
@@ -172,7 +172,7 @@ function playerImportRow(row: Record<string, unknown>, index: number) {
     age: field(row, ["age", "playerage"]) ? Number(field(row, ["age", "playerage"])) : null,
     batting_style: field(row, ["battingstyle", "battinghand"]),
     bowling_style: field(row, ["bowlingstyle", "bowlingtype"]),
-    previous_team: field(row, ["previousteam", "season1team", "currentteam", "team"]),
+    previous_team: field(row, ["lastseasonteam", "previousteam", "season1team", "currentteam", "team"]),
     photo_url: field(row, ["photourl", "photo", "imageurl", "playerphoto", "playerlink"]),
     whatsapp_number: optionalField(row, ["whatsappnumber"]),
     player_consent: optionalField(row, ["playerconsent"]),
@@ -833,7 +833,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   function downloadPlayerTemplate() {
     const workbook = XLSX.utils.book_new();
     const worksheet = XLSX.utils.aoa_to_sheet([
-      ["Player Number", "Name", "Category", "Role", "Age", "Batting Style", "Bowling Style", "Previous Team", "Photo URL", "WhatsappNumber", "PlayerConsent"],
+      ["Player Number", "Name", "Category", "Role", "Age", "Batting Style", "Bowling Style", "Last Season Team", "Photo URL", "WhatsappNumber", "PlayerConsent"],
     ]);
     worksheet["!cols"] = [{ wch: 16 }, { wch: 28 }, { wch: 20 }, { wch: 20 }, { wch: 10 }, { wch: 22 }, { wch: 22 }, { wch: 20 }, { wch: 50 }, { wch: 20 }, { wch: 16 }];
     XLSX.utils.book_append_sheet(workbook, worksheet, "Players");
@@ -1217,7 +1217,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
         </OverviewSetting>
         </OverviewSection>
         <OverviewSection title="WhatsApp notifications" description="Sender settings and sale-message status">
-        <OverviewSetting title="WhatsApp notifications" description="Send the approved auction template to sold players using tournament, player, team, value and auction-link details. Disabling this stops new sends for this tournament. The access token stays in the server environment." icon="message">
+        <OverviewSetting title="WhatsApp notifications" icon="message">
           <div className="flex flex-wrap items-end gap-3">
             <label className="min-w-0 flex-[1_1_10rem] text-xs font-bold text-slate-600">WhatsApp Notification Enable?
               <select value={whatsappNotificationsEnabled ? "yes" : "no"} onChange={(event) => setWhatsappNotificationsEnabled(event.target.value === "yes")} className={overviewInputClass} disabled={busy}>
@@ -1251,7 +1251,6 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
             </label>
             <button type="button" className={overviewButtonClass} disabled={busy || whatsappTemplateLanguage === ""} onClick={() => { setSaleTestStatus(null); void action({ action: "whatsapp_notifications", enabled: whatsappNotificationsEnabled, phoneNumberId: whatsappPhoneNumberId, templateName: whatsappTemplateName, templateLanguage: whatsappTemplateLanguage }); }}>Save WhatsApp setting</button>
           </div>
-          <p className="mt-3 text-xs leading-5 text-slate-500">Use the Phone Number ID (not the phone number) and select the language approved for your template. The template uses named variables: tournament_name, player_name, team_name, auction_value and auction_link. The opening text header uses tournament_name. A real sender may incur messaging charges.</p>
         </OverviewSetting>
         {saleTestPanel}
         </OverviewSection>
@@ -1661,7 +1660,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
               <label className="text-xs font-bold text-slate-600">Age<input type="number" min={1} max={100} step={1} value={editingPlayer.age ?? ""} onChange={(event) => updateEditingPlayer("age", event.target.value === "" ? null : Number(event.target.value))} className={inputClass} /></label>
               <label className="text-xs font-bold text-slate-600">Batting style<input value={editingPlayer.batting_style ?? ""} onChange={(event) => updateEditingPlayer("batting_style", event.target.value || null)} className={inputClass} maxLength={100} /></label>
               <label className="text-xs font-bold text-slate-600">Bowling style<input value={editingPlayer.bowling_style ?? ""} onChange={(event) => updateEditingPlayer("bowling_style", event.target.value || null)} className={inputClass} maxLength={100} /></label>
-              <label className="text-xs font-bold text-slate-600">Previous team<input value={editingPlayer.previous_team ?? ""} onChange={(event) => updateEditingPlayer("previous_team", event.target.value || null)} className={inputClass} maxLength={120} /></label>
+              <label className="text-xs font-bold text-slate-600">Last Season Team<input value={editingPlayer.previous_team ?? ""} onChange={(event) => updateEditingPlayer("previous_team", event.target.value || null)} className={inputClass} maxLength={120} /></label>
               <label className="text-xs font-bold text-slate-600">WhatsApp mobile number<input type="tel" value={editingPlayer.whatsapp_number} onChange={(event) => updateEditingPlayer("whatsapp_number", event.target.value)} className={inputClass} placeholder="+919876543210" pattern="\+[1-9][0-9]{6,14}" title="Enter + followed by the country code and number." /><span className="mt-1 block font-normal">Include + and country code. Existing notification consent is unchanged.</span></label>
               <label className="text-xs font-bold text-slate-600">Player photo URL<input value={editingPlayer.photo_url ?? ""} onChange={(event) => updateEditingPlayer("photo_url", event.target.value || null)} className={inputClass} /></label>
               <div className="flex flex-wrap items-center gap-3 sm:col-span-2">

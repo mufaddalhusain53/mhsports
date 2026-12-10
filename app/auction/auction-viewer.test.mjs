@@ -207,12 +207,12 @@ test("bidding panel displays configured player details and hides disabled or emp
   const settings = { current_player_id: "p1", projector_player_fields: ["skill", "previous_team"] };
   const html = renderTeam([player], "cards", true, "overview", settings);
   assert.match(html, /class="absolute left-0 top-0[^"]*">#1<\/span>/);
-  assert.match(html, /class="min-w-0 text-center"><p[^>]*>Auction schedule<\/p><p[^>]*>Player One<\/p>.*?<dl class="mt-1 flex flex-wrap justify-center gap-1 lg:items-start">/);
+  assert.match(html, /class="min-w-0 text-center"><p[^>]*>Auction schedule<\/p><p[^>]*>Player One<\/p>.*?<dl class="mt-3 flex flex-wrap justify-center gap-1\.5 lg:items-start">/);
   assert.match(html, /<dt[^>]*>Category<\/dt><dd[^>]*>Gold<\/dd>/);
   assert.match(html, /<dt[^>]*>Player Role<\/dt><dd[^>]*>All Rounder<\/dd>/);
-  assert.match(html, /<dt[^>]*>Previous team<\/dt><dd[^>]*>Team Two<\/dd>/);
+  assert.match(html, /<dt[^>]*>Last Season Team<\/dt><dd[^>]*>Team Two<\/dd>/);
   const hidden = renderTeam([{ ...player, category: "None", previous_team: " " }], "cards", false, "overview", { ...settings, projector_player_fields: ["previous_team"] });
-  assert.doesNotMatch(hidden, /<dt[^>]*>(Category|Player Role|Previous team)<\/dt>/);
+  assert.doesNotMatch(hidden, /<dt[^>]*>(Category|Player Role|Last Season Team)<\/dt>/);
 });
 
 test("auction status remains visible with or without a current player", () => {
@@ -292,6 +292,14 @@ test("team squad shows an empty state only when no players have been picked", ()
   const html = renderTeam([{ id: "p1", full_name: "Picked Player", player_number: 1, category: "A", status: "sold", sold_team_id: "team-1" }]);
   assert.match(html, /Picked Player/);
   assert.doesNotMatch(html, /No players picked yet/);
+});
+
+test("team squad shows two player cards per row on mobile", () => {
+  const players = ["First Player", "Second Player"].map((full_name, index) => ({
+    id: `p${index}`, full_name, player_number: index + 1, category: "A", status: "sold", sold_team_id: "team-1", sold_price: 1000,
+  }));
+  const html = renderTeam(players);
+  assert.match(html, /<div class="grid grid-cols-2 gap-2"><article>First Player<\/article><article>Second Player<\/article><\/div>/);
 });
 
 test("configured field view shows the complete selected squad and handles an empty team", () => {

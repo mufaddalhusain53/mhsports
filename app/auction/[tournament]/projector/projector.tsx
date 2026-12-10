@@ -45,7 +45,7 @@ function playerDetails(player: Player, fields: ProjectorPlayerField[], showCateg
     ...(fields.includes("age") && player.age !== null ? [{ label: "Age", value: String(player.age) }] : []),
     ...(fields.includes("batting_style") && player.batting_style?.trim() ? [{ label: "Batting style", value: player.batting_style.trim() }] : []),
     ...(fields.includes("bowling_style") && player.bowling_style?.trim() ? [{ label: "Bowling style", value: player.bowling_style.trim() }] : []),
-    ...(fields.includes("previous_team") && player.previous_team?.trim() ? [{ label: "Previous team", value: player.previous_team.trim() }] : []),
+    ...(fields.includes("previous_team") && player.previous_team?.trim() ? [{ label: "Last Season Team", value: player.previous_team.trim() }] : []),
   ];
 }
 
@@ -270,68 +270,72 @@ export default function AuctionProjector({ slug }: { slug: string }) {
             </aside>
           </div>}
           {tab === "live" && tournament.projector_theme === "classic" && <div className="relative grid h-full min-h-0 grid-cols-[minmax(0,0.9fr)_minmax(0,0.95fr)_minmax(0,2.15fr)] items-stretch gap-3 p-3 sm:gap-4 sm:px-5 sm:pb-5">
-            <aside className="auction-theme-glow auction-theme-panel-muted flex min-h-0 flex-col items-center justify-center overflow-hidden rounded-xl p-3 text-center sm:p-5">
-              <p className="auction-theme-accent-gradient rounded-md px-4 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-white sm:text-sm">Bidding team</p>
-              {activeTeam ? <>
-                <TeamMark name={activeTeam.name} logoUrl={activeTeam.logo_url} size="lg" />
-                <h2 className="mt-2 line-clamp-2 text-base font-black uppercase leading-tight text-yellow-300 sm:text-xl">{activeTeam.name}</h2>
-                <div className="auction-theme-panel-deep mt-4 w-full rounded-lg px-2 py-2">
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-white/80 sm:text-[10px]">Max bid</p>
-                  <p className="mt-0.5 text-lg font-black leading-none text-yellow-300 sm:text-2xl">{teamMaxBid(activeTeam)}</p>
-                </div>
-                <div className="mt-3 grid w-full grid-cols-3 gap-1 text-center">
-                  {([
-                    ["Sold", soldPlayers.length, "bg-emerald-500/70"],
-                    ["Unsold", players.filter((player) => player.status === "unsold").length, "bg-rose-600/70"],
-                    ["Available", players.filter((player) => player.status === "available").length, "bg-sky-700/65"],
-                  ] as const).map(([label, value, color]) => <div key={label} className={`${color} rounded-md px-1 py-1.5 text-white`}>
-                    <p className="text-base font-black leading-none sm:text-xl">{value}</p>
-                    <p className="mt-1 text-[8px] font-black uppercase tracking-wide sm:text-[9px]">{label}</p>
-                  </div>)}
-                </div>
-              </> : <p className="mt-4 text-sm font-semibold text-white/75">Waiting for the first bid</p>}
+            <aside aria-label="Bidding team" tabIndex={0} className="auction-theme-glow auction-theme-panel-muted flex min-h-0 min-w-0 flex-col overflow-y-auto rounded-xl p-3 text-center focus-visible:outline-2 focus-visible:outline-yellow-300 sm:p-5 [@media(max-height:700px)]:p-2">
+              <div className="my-auto min-w-0">
+                <p className="auction-theme-background-text inline-block rounded-md bg-white/85 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.16em] sm:text-sm">Bidding team</p>
+                {activeTeam ? <>
+                  <div className="auction-theme-panel auction-theme-accent-border mx-auto mt-3 flex w-[min(100%,clamp(6rem,20dvh,12rem))] rounded-2xl border p-1.5 [&>*]:aspect-square [&>*]:h-auto [&>*]:w-full [@media(max-height:700px)]:mt-1 [@media(max-height:700px)]:w-[min(100%,clamp(5.5rem,15dvh,7rem))] [@media(max-height:700px)]:p-1">
+                    <TeamMark name={activeTeam.name} logoUrl={activeTeam.logo_url} size="lg" />
+                  </div>
+                  <h2 className="mt-2 break-words text-base font-black uppercase leading-tight text-yellow-300 [overflow-wrap:anywhere] sm:text-xl [@media(max-height:700px)]:mt-1 [@media(max-height:700px)]:text-sm">{activeTeam.name}</h2>
+                  <div className="auction-theme-panel auction-theme-accent-border mt-3 rounded-lg border-l-4 px-2 py-2 [@media(max-height:700px)]:mt-1 [@media(max-height:700px)]:py-1">
+                    <p className="auction-theme-accent-text text-[9px] font-bold uppercase tracking-wider sm:text-[10px]">Max bid</p>
+                    <p className="mt-1 break-words text-lg font-black leading-tight text-white [overflow-wrap:anywhere] sm:text-2xl [@media(max-height:700px)]:mt-0 [@media(max-height:700px)]:text-base">{teamMaxBid(activeTeam)}</p>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-1.5 [@media(max-height:700px)]:mt-1 [@media(max-height:700px)]:gap-1">
+                    {([
+                      ["Sold", soldPlayers.length, "bg-emerald-500/70"],
+                      ["Unsold", players.filter((player) => player.status === "unsold").length, "bg-rose-600/70"],
+                      ["Available", players.filter((player) => player.status === "available").length, "bg-sky-700/65"],
+                    ] as const).map(([label, value, color]) => <div key={label} className={`${color} min-w-0 rounded-lg px-1 py-2 text-white [@media(max-height:700px)]:px-0.5 [@media(max-height:700px)]:py-1`}>
+                      <p className="text-base font-black leading-none sm:text-xl [@media(max-height:700px)]:text-base">{value}</p>
+                      <p className="mt-1 break-words text-[8px] font-black uppercase leading-tight tracking-wide [overflow-wrap:anywhere] sm:text-[9px]">{label}</p>
+                    </div>)}
+                  </div>
+                </> : <p className="mt-4 text-sm font-semibold text-white/75">Waiting for the first bid</p>}
+              </div>
             </aside>
 
-            <div className="flex min-h-0 flex-col items-center justify-center overflow-hidden px-1 text-center">
+            <div className="flex min-h-0 min-w-0 flex-col items-center gap-2 text-center">
               {currentPlayer ? <>
-                <div className="w-full rounded-lg bg-slate-950/40 px-2 py-2 shadow-[0_0_14px_rgba(16,185,129,0.35)]">
-                  <p className="text-[9px] font-black uppercase tracking-[0.16em] text-white/80 sm:text-xs">
+                <div className="auction-theme-panel-muted auction-theme-accent-border w-full shrink-0 rounded-xl border-l-4 px-2 py-2 shadow-md">
+                  <p className="auction-theme-accent-text text-[9px] font-black uppercase tracking-[0.16em] sm:text-xs">
                     {currentPlayer.status === "sold" ? "Sold for" : currentPlayer.status === "unsold" ? "Auction result" : "Player bid"}
                   </p>
-                  <p className="auction-theme-accent-text mt-0.5 truncate text-xl font-black leading-none sm:text-3xl">
+                  <p className="mt-1 break-words text-xl font-black leading-tight text-yellow-300 [overflow-wrap:anywhere] sm:text-3xl">
                     {currentPlayer.status === "sold" ? points(currentPlayer.sold_price) : currentPlayer.status === "unsold" ? "UNSOLD" : points(tournament.current_bid ?? getAuctionBasePrice(currentPlayer, categories, tournament.base_price))}
                   </p>
                 </div>
-                <p className="auction-projector-info mt-3 text-[9px] font-black uppercase tracking-[0.16em] text-white/80 sm:text-xs">
-                  Player #{currentPlayer.player_number}
-                </p>
-                <div className="relative mt-2 rounded-xl bg-slate-950/20 p-1.5 shadow-[0_0_20px_rgba(125,211,252,0.32)] sm:p-2.5">
-                  {currentPlayer.photo_url ? <AuctionImage src={currentPlayer.photo_url} alt={currentPlayer.full_name} width={420} height={560} className="h-[38dvh] max-h-[460px] w-[min(34dvh,24vw)] max-w-full rounded-lg object-cover" /> : <div className="grid h-[38dvh] max-h-[460px] w-[min(34dvh,24vw)] max-w-full place-items-center rounded-lg bg-white/10 text-5xl">🏏</div>}
+                <div className="auction-theme-panel-muted auction-theme-accent-border relative min-h-0 w-full flex-1 overflow-hidden rounded-xl border shadow-md">
+                  {currentPlayer.photo_url ? <AuctionImage src={currentPlayer.photo_url} alt={currentPlayer.full_name} width={420} height={560} className="h-full w-full object-cover" /> : <div className="flex h-full flex-col items-center justify-center gap-2 p-3">
+                    <span className="auction-theme-panel auction-theme-accent-border grid h-16 w-16 place-items-center rounded-2xl border text-4xl sm:h-20 sm:w-20 sm:text-5xl" aria-hidden="true">🏏</span>
+                    <span className="auction-theme-accent-text text-[9px] font-bold uppercase tracking-[0.12em] sm:text-xs">Photo unavailable</span>
+                  </div>}
+                  <p className="auction-projector-info absolute left-2 top-2 text-[9px] font-black uppercase tracking-[0.12em] text-white sm:text-xs">Player #{currentPlayer.player_number}</p>
                   {currentPlayer.rtm_team_id && <div className="absolute right-2 top-2 rounded-full bg-amber-400 px-2 py-1 text-[9px] font-black uppercase tracking-[0.2em] text-slate-950 shadow-md">RTM</div>}
                 </div>
-              </> : <div className="auction-projector-info px-2 text-center">
+              </> : <div className="auction-projector-info my-auto px-2 text-center">
                 <p className="auction-theme-accent-text text-xs font-black uppercase tracking-[0.15em]">{tournament.status === "completed" ? "Auction completed" : "Waiting for next player"}</p>
                 <h2 className="mt-3 text-2xl font-black sm:text-4xl">{tournament.status === "completed" ? "Thank you!" : "Get ready"}</h2>
                 <p className="mt-2 text-xs text-white/75 sm:text-sm">{tournament.status === "completed" ? `${soldPlayers.length} players sold` : "The next player will appear here as soon as the host calls them."}</p>
               </div>}
             </div>
 
-            <section className="auction-theme-glow auction-theme-panel-muted flex min-h-0 flex-col justify-center overflow-hidden rounded-xl p-4 sm:p-7">
-              <h2 className="auction-theme-background-text self-start bg-white/85 px-5 py-2 text-lg font-black uppercase tracking-wide sm:text-2xl">Player profile</h2>
-              {currentPlayer ? <>
-                <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-white/20 pb-3">
-                  <span className="text-base font-medium uppercase text-white/85 sm:text-2xl">{currentPlayer.full_name.split(/\s+/)[0]}</span>
-                  <h3 className="text-2xl font-black uppercase text-yellow-300 sm:text-4xl">{currentPlayer.full_name.split(/\s+/).slice(1).join(" ") || currentPlayer.full_name}</h3>
-                </div>
-                <div className="mt-2 divide-y divide-white/20">
-                  {detailCards.map((detail) => (
-                    <div key={detail.label} className="flex items-center justify-between gap-4 py-2 sm:py-2.5">
-                      <p className="auction-theme-accent-text shrink-0 text-[10px] font-bold uppercase tracking-[0.13em] sm:text-sm">{detail.label}</p>
-                      <p className="min-w-0 text-right text-xs font-semibold uppercase text-white sm:text-base">{detail.value}</p>
-                    </div>
-                  ))}
-                </div>
-              </> : <p className="mt-4 text-sm text-white/70">Player profile will appear when the next player is called.</p>}
+            <section aria-label="Player profile" tabIndex={0} className="@container auction-theme-glow auction-theme-panel-muted flex min-h-0 min-w-0 flex-col overflow-y-auto rounded-xl p-4 focus-visible:outline-2 focus-visible:outline-yellow-300 sm:p-7">
+              <div className="my-auto min-w-0">
+                <h2 className="auction-theme-background-text inline-block rounded-md bg-white/85 px-4 py-1.5 text-lg font-black uppercase tracking-wide sm:text-2xl">Player profile</h2>
+                {currentPlayer ? <>
+                  <h3 className="mt-4 break-words text-2xl font-black uppercase leading-tight text-yellow-300 [overflow-wrap:anywhere] sm:text-3xl">{currentPlayer.full_name}</h3>
+                  <dl className="mt-4 grid grid-cols-1 gap-2 @min-[18rem]:grid-cols-2 sm:gap-3">
+                    {detailCards.map((detail) => (
+                      <div key={detail.label} className="auction-theme-panel auction-theme-accent-border min-w-0 rounded-lg border-l-4 px-3 py-2 sm:px-4">
+                        <dt className="auction-theme-accent-text text-[10px] font-bold uppercase tracking-[0.13em] sm:text-xs">{detail.label}</dt>
+                        <dd className="mt-1 break-words text-sm font-black uppercase leading-tight text-white [overflow-wrap:anywhere] sm:text-lg">{detail.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </> : <p className="mt-4 text-sm text-white/70">Player profile will appear when the next player is called.</p>}
+              </div>
             </section>
 
             {currentPlayer && currentPlayer.status !== "available" && <div className="pointer-events-none absolute left-[30%] top-1/2 z-30 -translate-x-1/2 -translate-y-1/2"><AuctionResultTag status={currentPlayer.rtm_team_id ? "rtm" : currentPlayer.status} className="!right-auto !left-1/2 !top-1/2 !-translate-x-1/2 !-translate-y-1/2" /></div>}

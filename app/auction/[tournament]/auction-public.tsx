@@ -245,50 +245,50 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
             {organizerLogo && <AuctionImage src={organizerLogo} alt="Tournament organizer" width={112} height={112} className="h-12 w-12 shrink-0 object-contain sm:h-28 sm:w-28 [@media(min-width:1024px)_and_(max-height:760px)]:h-[14dvh] [@media(min-width:1024px)_and_(max-height:760px)]:w-[14dvh]" />}
           </section>
 
-          <section className="auction-theme-panel-gradient flex min-w-0 flex-col justify-center rounded-xl border border-white/15 p-2 text-center shadow-lg backdrop-blur-sm sm:p-5 [@media(min-width:1024px)_and_(max-height:760px)]:p-2">
+          <section className="auction-theme-panel-gradient relative isolate flex min-w-0 flex-col justify-center overflow-hidden rounded-2xl border border-white/25 p-3 text-center shadow-[0_18px_45px_-24px_rgba(15,23,42,0.8)] backdrop-blur-md sm:p-5 [@media(min-width:1024px)_and_(max-height:760px)]:p-2">
             {!currentPlayer && statusBadge}
             {tournament.status === "setup" && <div className="auction-theme-panel-deep mt-3 rounded-lg px-2 py-3 text-yellow-300 sm:mt-5 sm:px-4 sm:py-4">
               <p className="text-[10px] font-bold uppercase tracking-wide text-white/75 sm:text-xs">{tournament.scheduled_date ? "Auction date" : "Current status"}</p>
               <p className="mt-1 text-base font-black sm:text-2xl">{tournament.scheduled_date ? formatAuctionDate(tournament.scheduled_date) : tournament.status.toUpperCase()}</p>
             </div>}
-            {currentPlayer && <div className={`mt-1 grid min-w-0 items-start gap-2 text-left sm:gap-4 [@media(min-width:1024px)_and_(max-height:760px)]:gap-2 ${playerTeam ? "grid-cols-[clamp(3.75rem,19vw,4.5rem)_minmax(0,1fr)_clamp(3.75rem,19vw,4.5rem)] sm:grid-cols-[112px_minmax(0,1fr)_112px] lg:grid-cols-[minmax(0,128px)_minmax(185px,1fr)_minmax(0,128px)] 2xl:grid-cols-[144px_minmax(0,1fr)_144px] [@media(min-width:1024px)_and_(max-height:760px)]:grid-cols-[14dvh_minmax(0,1fr)_14dvh]" : "grid-cols-[clamp(3.75rem,19vw,4.5rem)_minmax(0,1fr)] sm:grid-cols-[112px_minmax(0,1fr)] lg:grid-cols-[128px_minmax(0,1fr)] 2xl:grid-cols-[144px_minmax(0,1fr)] [@media(min-width:1024px)_and_(max-height:760px)]:grid-cols-[14dvh_minmax(0,1fr)]"}`}>
+            {currentPlayer && <div className={`relative z-10 mt-1 grid min-w-0 items-center gap-3 text-left sm:gap-5 [@media(min-width:1024px)_and_(max-height:760px)]:gap-2 ${playerTeam ? "grid-cols-[clamp(3.75rem,19vw,4.5rem)_minmax(0,1fr)_clamp(3.75rem,19vw,4.5rem)] sm:grid-cols-[112px_minmax(0,1fr)_112px] lg:grid-cols-[minmax(0,128px)_minmax(185px,1fr)_minmax(0,128px)] 2xl:grid-cols-[144px_minmax(0,1fr)_144px] [@media(min-width:1024px)_and_(max-height:760px)]:grid-cols-[14dvh_minmax(0,1fr)_14dvh]" : "grid-cols-[clamp(3.75rem,19vw,4.5rem)_minmax(0,1fr)] sm:grid-cols-[112px_minmax(0,1fr)] lg:grid-cols-[128px_minmax(0,1fr)] 2xl:grid-cols-[144px_minmax(0,1fr)] [@media(min-width:1024px)_and_(max-height:760px)]:grid-cols-[14dvh_minmax(0,1fr)]"}`}>
               <div className="relative">
-                {currentPlayer.photo_url ? <AuctionImage src={currentPlayer.photo_url} alt="" width={144} height={144} className="h-[clamp(3.75rem,19vw,4.5rem)] w-[clamp(3.75rem,19vw,4.5rem)] rounded-lg border border-white/25 object-cover shadow-md sm:h-28 sm:w-28 lg:aspect-square lg:h-auto lg:w-full 2xl:h-36 2xl:w-36 [@media(min-width:1024px)_and_(max-height:760px)]:h-[14dvh] [@media(min-width:1024px)_and_(max-height:760px)]:w-[14dvh]" /> : <div className="grid h-[clamp(3.75rem,19vw,4.5rem)] w-[clamp(3.75rem,19vw,4.5rem)] place-items-center rounded-lg border border-white/20 bg-white/10 text-xl font-black shadow-md sm:h-28 sm:w-28 sm:text-3xl lg:aspect-square lg:h-auto lg:w-full 2xl:h-36 2xl:w-36 [@media(min-width:1024px)_and_(max-height:760px)]:h-[14dvh] [@media(min-width:1024px)_and_(max-height:760px)]:w-[14dvh]">{currentPlayer.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</div>}
-                <span className="absolute left-0 top-0 -translate-y-1/2 rounded-full bg-yellow-300 px-2 py-0.5 text-[10px] font-black text-slate-950 shadow-md sm:text-sm">#{currentPlayer.player_number}</span>
+                {currentPlayer.photo_url ? <AuctionImage src={currentPlayer.photo_url} alt="" width={144} height={144} className="h-[clamp(3.75rem,19vw,4.5rem)] w-[clamp(3.75rem,19vw,4.5rem)] rounded-2xl border-2 border-white/70 object-cover shadow-[0_10px_24px_-12px_rgba(15,23,42,0.9)] sm:h-28 sm:w-28 lg:aspect-square lg:h-auto lg:w-full 2xl:h-36 2xl:w-36 [@media(min-width:1024px)_and_(max-height:760px)]:h-[14dvh] [@media(min-width:1024px)_and_(max-height:760px)]:w-[14dvh]" /> : <div className="grid h-[clamp(3.75rem,19vw,4.5rem)] w-[clamp(3.75rem,19vw,4.5rem)] place-items-center rounded-2xl border-2 border-white/60 bg-gradient-to-br from-white/45 to-white/10 text-xl font-black text-slate-900 shadow-[0_10px_24px_-12px_rgba(15,23,42,0.9)] sm:h-28 sm:w-28 sm:text-3xl lg:aspect-square lg:h-auto lg:w-full 2xl:h-36 2xl:w-36 [@media(min-width:1024px)_and_(max-height:760px)]:h-[14dvh] [@media(min-width:1024px)_and_(max-height:760px)]:w-[14dvh]">{currentPlayer.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</div>}
+                <span className="absolute left-0 top-0 -translate-x-1/4 -translate-y-1/4 rounded-full bg-yellow-300 px-2 py-0.5 text-[10px] font-black text-slate-950 shadow-md sm:text-sm">#{currentPlayer.player_number}</span>
                 {currentPlayer.status !== "available" && <AuctionResultTag status={tournament.rtm_enabled !== false && currentPlayer.status === "sold" && currentPlayer.rtm_team_id ? "rtm" : currentPlayer.status} className="!left-1/2 !right-auto !top-1/2 !-translate-x-1/2 !-translate-y-1/2 !border-2 !px-1 !py-1 !text-[10px] !tracking-normal sm:!px-2 sm:!text-lg" />}
               </div>
               <div className="min-w-0 text-center">
                 {statusBadge}
-                <p className="mt-1 break-words text-base font-black leading-tight text-white [overflow-wrap:anywhere] sm:text-2xl 2xl:text-3xl">{currentPlayer.full_name}</p>
+                <p className="mt-2 break-words text-lg font-black leading-[1.05] tracking-tight text-white [overflow-wrap:anywhere] sm:text-3xl 2xl:text-4xl">{currentPlayer.full_name}</p>
                 {!playerTeam && currentPlayer.status !== "unsold" && <p className="break-words text-base font-black leading-tight text-yellow-300 [overflow-wrap:anywhere] sm:text-xl lg:text-2xl">
                   <span className="whitespace-nowrap">{currentPlayer.status === "sold" ? "Sold for: " : tournament.current_bid_team_id ? "Current bid: " : "Base Points: "}</span>
                   <span>{formatPoints(currentPlayer.status === "sold" ? currentPlayer.sold_price : tournament.current_bid ?? getAuctionBasePrice(currentPlayer, priceCategories, tournament.base_price))}</span>
                 </p>}
                 {currentPlayer.status === "sold" && playerTeam && <p className="break-words text-[10px] font-bold leading-tight text-white/90 sm:text-xs">Sold to: {playerTeam.name}</p>}
-                <dl className="mt-1 flex flex-wrap justify-center gap-1 lg:items-start">
+                <dl className="mt-3 flex flex-wrap justify-center gap-1.5 lg:items-start">
                   {tournament.show_player_category && displayPlayerCategory(currentPlayer.category) && <div className="auction-theme-accent-border auction-theme-accent-background inline-flex max-w-full flex-wrap items-baseline gap-x-1 rounded-md border px-1.5 py-0.5 leading-tight">
                     <dt className="auction-theme-accent-text text-[10px] font-bold uppercase tracking-wide sm:text-xs">Category</dt>
                     <dd className="min-w-0 break-words text-sm font-black text-white [overflow-wrap:anywhere]">{displayPlayerCategory(currentPlayer.category)}</dd>
                   </div>}
-                  {tournament.projector_player_fields.includes("skill") && currentPlayer.role?.trim() && <div className="inline-flex max-w-full flex-wrap items-baseline gap-x-1 rounded-md border border-white/20 bg-slate-950/45 px-1.5 py-0.5 leading-tight lg:flex-nowrap">
+                  {tournament.projector_player_fields.includes("skill") && currentPlayer.role?.trim() && <div className="inline-flex max-w-full flex-wrap items-baseline gap-x-1 rounded-lg border border-white/30 bg-white/15 px-2 py-1 leading-tight shadow-sm lg:flex-nowrap">
                     <dt className="auction-theme-accent-text text-[10px] font-bold uppercase tracking-wide sm:text-xs lg:shrink-0 lg:whitespace-nowrap">Player Role</dt>
                     <dd className="min-w-0 break-words text-sm font-bold text-white [overflow-wrap:anywhere]">{currentPlayer.role}</dd>
                   </div>}
-                  {tournament.projector_player_fields.includes("age") && currentPlayer.age !== null && <div className="inline-flex max-w-full flex-wrap items-baseline gap-x-1 rounded-md border border-white/20 bg-slate-950/45 px-1.5 py-0.5 leading-tight">
+                  {tournament.projector_player_fields.includes("age") && currentPlayer.age !== null && <div className="inline-flex max-w-full flex-wrap items-baseline gap-x-1 rounded-lg border border-white/30 bg-white/15 px-2 py-1 leading-tight shadow-sm">
                     <dt className="auction-theme-accent-text text-[10px] font-bold uppercase tracking-wide sm:text-xs">Age</dt>
                     <dd className="min-w-0 break-words text-sm font-bold text-white [overflow-wrap:anywhere]">{currentPlayer.age}</dd>
                   </div>}
-                  {tournament.projector_player_fields.includes("previous_team") && currentPlayer.previous_team?.trim() && <div className="inline-flex max-w-full flex-wrap items-baseline gap-x-1 rounded-md border border-white/20 bg-slate-950/45 px-1.5 py-0.5 leading-tight">
-                    <dt className="auction-theme-accent-text text-[10px] font-bold uppercase tracking-wide sm:text-xs">Previous team</dt>
+                  {tournament.projector_player_fields.includes("previous_team") && currentPlayer.previous_team?.trim() && <div className="inline-flex max-w-full flex-wrap items-baseline gap-x-1 rounded-lg border border-white/30 bg-white/15 px-2 py-1 leading-tight shadow-sm">
+                    <dt className="auction-theme-accent-text text-[10px] font-bold uppercase tracking-wide sm:text-xs">Last Season Team</dt>
                     <dd className="min-w-0 break-words text-sm font-bold text-white [overflow-wrap:anywhere]">{currentPlayer.previous_team}</dd>
                   </div>}
                 </dl>
               </div>
-              {playerTeam && <div className="flex min-w-0 flex-col items-center gap-1">
-                <TeamMark name={playerTeam.name} logoUrl={playerTeam.logo_url} size="viewer" />
-                {currentPlayer.status !== "unsold" && <div className="@container w-full rounded-lg bg-slate-950/45 px-0.5 py-1 text-center sm:px-1">
-                  <p className="whitespace-nowrap text-[clamp(0.5rem,13cqw,0.75rem)] font-bold uppercase leading-tight text-white/70">{currentPlayer.status === "sold" ? "Sold for" : tournament.current_bid === null ? "Base Points" : "Current bid"}</p>
-                  <p className="break-words text-[clamp(0.875rem,4vw,1.125rem)] font-black leading-tight text-yellow-300 [overflow-wrap:anywhere] sm:text-xl lg:text-2xl [@media(min-width:1024px)_and_(max-height:760px)]:text-xl">{formatPoints(currentPlayer.status === "sold" ? currentPlayer.sold_price : tournament.current_bid ?? getAuctionBasePrice(currentPlayer, priceCategories, tournament.base_price))}</p>
+              {playerTeam && <div className="flex min-w-0 flex-col items-center gap-2">
+                <div className="rounded-2xl bg-white p-1.5 shadow-[0_10px_22px_-14px_rgba(15,23,42,0.9)]"><TeamMark name={playerTeam.name} logoUrl={playerTeam.logo_url} size="viewer" /></div>
+                {currentPlayer.status !== "unsold" && <div className="@container w-full rounded-xl border border-white/30 bg-slate-950/55 px-1 py-1.5 text-center shadow-sm sm:px-2">
+                  <p className="whitespace-nowrap text-[clamp(0.5rem,13cqw,0.75rem)] font-bold uppercase leading-tight tracking-wide text-white/70">{currentPlayer.status === "sold" ? "Sold for" : tournament.current_bid === null ? "Base Points" : "Current bid"}</p>
+                  <p className="mt-0.5 break-words text-[clamp(0.875rem,4vw,1.125rem)] font-black leading-tight text-yellow-300 [overflow-wrap:anywhere] sm:text-xl lg:text-2xl [@media(min-width:1024px)_and_(max-height:760px)]:text-xl">{formatPoints(currentPlayer.status === "sold" ? currentPlayer.sold_price : tournament.current_bid ?? getAuctionBasePrice(currentPlayer, priceCategories, tournament.base_price))}</p>
                 </div>}
               </div>}
             </div>}
@@ -357,7 +357,7 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
                   <span className="font-black text-yellow-300">Balance: {formatPoints(selectedTeam.points_remaining)}</span>
                 </div>
               </div>
-              {tournament.viewer_squad_view === "field" ? <SquadField players={filteredPlayers} playerFields={tournament.projector_player_fields} rtmEnabled={tournament.rtm_enabled !== false} showCategory={tournament.show_player_category} /> : filteredPlayers.length ? <div className="grid gap-2 sm:grid-cols-2">{filteredPlayers.map((player) => <PlayerCard key={player.id} player={player} teams={teams} rtmEnabled={tournament.rtm_enabled !== false} playerFields={tournament.projector_player_fields} showCategory={tournament.show_player_category} compactMobile />)}</div> : <EmptySquad team={selectedTeam} />}
+              {tournament.viewer_squad_view === "field" ? <SquadField players={filteredPlayers} playerFields={tournament.projector_player_fields} rtmEnabled={tournament.rtm_enabled !== false} showCategory={tournament.show_player_category} /> : filteredPlayers.length ? <div className="grid grid-cols-2 gap-2">{filteredPlayers.map((player) => <PlayerCard key={player.id} player={player} teams={teams} rtmEnabled={tournament.rtm_enabled !== false} playerFields={tournament.projector_player_fields} showCategory={tournament.show_player_category} compactMobile />)}</div> : <EmptySquad team={selectedTeam} />}
             </section>}
 
             {screen === "players" && <section>

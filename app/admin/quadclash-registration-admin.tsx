@@ -59,7 +59,7 @@ function downloadPlayerExcel(players: RegisteredPlayer[]) {
     Age: player.age,
     "Batting Style": player.batting_style,
     "Bowling Style": player.bowling_style,
-    "Previous Team": player.season1_team,
+    "Last Season Team": player.season1_team,
     "Photo URL": player.photo_url,
     WhatsappNumber: player.phone_number,
     PlayerConsent: "Yes",
