@@ -43,6 +43,7 @@ function renderSetup(status, tab = "players", options = {}) {
     if (name === "@/lib/auction/projector-fields") return require("../../../lib/auction/projector-fields.ts");
     if (name === "@/lib/auction/color-theme") return require("../../../lib/auction/color-theme.ts");
     if (name === "@/lib/auction/domains") return require("../../../lib/auction/domains.ts");
+    if (name === "@/lib/whatsapp/template-language") return require("../../../lib/whatsapp/template-language.ts");
     if (name === "@/lib/auction/pricing") return pricingExports;
     if (name === "@/lib/auction/sponsors") return { sortSponsors: (sponsors) => sponsors };
     if (name === "@/lib/supabase/client") return { supabase: {} };
@@ -257,7 +258,12 @@ test("overview has no connection test and takes the sender's Phone Number ID and
   const html = renderSetup("setup", "overview");
   assert.doesNotMatch(html, /connection test|Send test message/);
   assert.match(html, /Phone Number ID/);
+  assert.match(html, /<option value="1447029281830791">Live \(1447029281830791\)<\/option>/);
+  assert.match(html, /<option value="1541823812340897">Test \(1541823812340897\)<\/option>/);
   assert.match(html, /Template name/);
+  assert.match(html, /Template language/);
+  assert.match(html, /<option value="en">English<\/option>/);
+  assert.match(html, /<option value="en_US" selected="">English \(US\)<\/option>/);
 });
 
 test("overview lets admins save the tournament WhatsApp setting", async () => {
@@ -267,7 +273,7 @@ test("overview lets admins save the tournament WhatsApp setting", async () => {
     fetch: async (url, options) => {
       requests.push({ url, options });
       return { ok: true, json: async () => options?.method === "PATCH" ? { success: true } : {
-        tournament: { status: "setup", whatsapp_notifications_enabled: true }, players: [], teams: [], categories: [], sponsors: [],
+        tournament: { status: "setup", whatsapp_notifications_enabled: true, whatsapp_phone_number_id: "1447029281830791", whatsapp_template_language: "en", projector_player_fields: [] }, players: [], teams: [], categories: [], sponsors: [],
       } };
     },
   });
@@ -283,9 +289,22 @@ test("overview lets admins save the tournament WhatsApp setting", async () => {
   const select = find(whatsapp, (element) => element.type === "select" &&
     element.props.children?.some?.((child) => child?.props?.value === "yes"));
   select.props.onChange({ target: { value: "yes" } });
+  const language = find(harness.render(), (element) => element.type === "select" &&
+    element.props.children?.some?.((child) => child?.props?.value === "en"));
+  language.props.onChange({ target: { value: "en" } });
+  const sender = find(harness.render(), (element) => element.type === "select" &&
+    element.props.children?.some?.((child) => child?.props?.value === "1447029281830791"));
+  sender.props.onChange({ target: { value: "1447029281830791" } });
   find(harness.render(), (element) => element.type === "button" && element.props.children === "Save WhatsApp setting").props.onClick();
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(JSON.parse(requests[0].options.body), { action: "whatsapp_notifications", enabled: true, phoneNumberId: "", templateName: "" });
+  assert.deepEqual(JSON.parse(requests[0].options.body), { action: "whatsapp_notifications", enabled: true, phoneNumberId: "1447029281830791", templateName: "", templateLanguage: "en" });
+  assert.match(renderToStaticMarkup(harness.render()), /<option value="en" selected="">English<\/option>/);
+  assert.match(renderToStaticMarkup(harness.render()), /<option value="1447029281830791" selected="">Live/);
+});
+
+test("the sender dropdown preserves a different saved Phone Number ID", () => {
+  const html = renderSetup("setup", "overview", { tournament: { whatsapp_phone_number_id: "12345" } });
+  assert.match(html, /<option value="12345">Current saved ID \(12345\)<\/option>/);
 });
 
 test("overview offers tournament color palettes for the public viewer and projector", () => {

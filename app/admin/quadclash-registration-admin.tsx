@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import AuctionImage from "@/app/components/AuctionImage";
+import { useVisibleRefresh } from "./use-visible-refresh";
 
 type RegisteredPlayer = {
   id: number;
@@ -105,6 +106,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
   const [previewingPhoto, setPreviewingPhoto] = useState<RegisteredPlayer | null>(null);
   const [expandedPlayerIds, setExpandedPlayerIds] = useState<number[]>([]);
   const [playerToDelete, setPlayerToDelete] = useState<RegisteredPlayer | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const photoDialogRef = useRef<HTMLDialogElement>(null);
   const deleteDialogRef = useRef<HTMLDialogElement>(null);
   const filteredPlayers = players.filter((player) =>
@@ -160,6 +162,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
   }
 
   async function loadRegistrations() {
+    setRefreshing(true);
     try {
       const result = await fetchRegistrations();
       setStatus("");
@@ -170,9 +173,14 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
         error instanceof Error ? error.message : "Unable to load registrations."
       );
     } finally {
-      setLoading(false);
+      setRefreshing(false);
     }
   }
+
+  useVisibleRefresh(
+    () => { void loadRegistrations(); },
+    loading || refreshing || busy || updatingPlayerId !== null || deletingPlayerId !== null || playerToDelete !== null || previewingPhoto !== null
+  );
 
   useEffect(() => {
     let active = true;
@@ -312,7 +320,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
         {!readOnly && <button
           type="button"
           onClick={() => void updateRegistrationState(!enabled)}
-          disabled={busy || loading}
+          disabled={busy || loading || refreshing}
           aria-pressed={enabled}
           className={`rounded-xl px-4 py-2.5 text-sm font-black text-white shadow-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:cursor-not-allowed disabled:opacity-50 ${
             enabled
@@ -360,21 +368,18 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
           <button
             type="button"
             onClick={() => downloadPlayerExcel(filteredPlayers)}
-            disabled={loading || filteredPlayers.length === 0}
+            disabled={loading || refreshing || filteredPlayers.length === 0}
             className="rounded-xl bg-emerald-700 px-3.5 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             ↓ Download Excel
           </button>
           <button
             type="button"
-            onClick={() => {
-              setLoading(true);
-              void loadRegistrations();
-            }}
-            disabled={loading || updatingPlayerId !== null || deletingPlayerId !== null}
+            onClick={() => void loadRegistrations()}
+            disabled={loading || refreshing || busy || updatingPlayerId !== null || deletingPlayerId !== null}
             className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-bold text-slate-700 transition hover:border-orange-200 hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:opacity-50"
           >
-            {loading ? "Loading…" : "Refresh list"}
+            {loading || refreshing ? "Loading…" : "Refresh list"}
           </button>
         </div>
       </div>
@@ -499,7 +504,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
                         {!readOnly && <button
                           type="button"
                           onClick={() => setPlayerToDelete(player)}
-                          disabled={updatingPlayerId !== null || deletingPlayerId !== null}
+                          disabled={refreshing || updatingPlayerId !== null || deletingPlayerId !== null}
                           aria-label={`Delete registration for ${player.first_name} ${player.last_name}`}
                           aria-haspopup="dialog"
                           title="Delete registration"
@@ -509,7 +514,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
                         </button>}
                         {!readOnly && <AuctionAvailabilityButton
                           player={player}
-                          disabled={updatingPlayerId !== null || deletingPlayerId !== null}
+                          disabled={refreshing || updatingPlayerId !== null || deletingPlayerId !== null}
                           saving={updatingPlayerId === player.id}
                           onToggle={() => void updateAuctionAvailability(player)}
                         />}
@@ -697,7 +702,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
                         <td className="px-2 py-2 2xl:px-3 2xl:py-3">
                           {!readOnly && <AuctionAvailabilityButton
                             player={player}
-                            disabled={updatingPlayerId !== null || deletingPlayerId !== null}
+                            disabled={refreshing || updatingPlayerId !== null || deletingPlayerId !== null}
                             saving={updatingPlayerId === player.id}
                             onToggle={() => void updateAuctionAvailability(player)}
                           />}
@@ -715,7 +720,7 @@ export default function QuadClashRegistrationAdmin({ readOnly }: { readOnly: boo
                           <button
                             type="button"
                             onClick={() => setPlayerToDelete(player)}
-                            disabled={updatingPlayerId !== null || deletingPlayerId !== null}
+                            disabled={refreshing || updatingPlayerId !== null || deletingPlayerId !== null}
                             aria-label={`Delete registration for ${player.first_name} ${player.last_name}`}
                             aria-haspopup="dialog"
                             title="Delete registration"

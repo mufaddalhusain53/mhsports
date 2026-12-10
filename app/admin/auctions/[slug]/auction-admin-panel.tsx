@@ -15,6 +15,7 @@ import { PROJECTOR_PLAYER_FIELDS, type ProjectorPlayerField } from "@/lib/auctio
 import type { ProjectorTheme } from "@/lib/auction/projector-theme";
 import type { ViewerSquadView } from "@/lib/auction/viewer-squad-view";
 import { supabase } from "@/lib/supabase/client";
+import { isWhatsAppTemplateLanguage, type WhatsAppTemplateLanguage } from "@/lib/whatsapp/template-language";
 
 type Team = { id: string; name: string; slug: string; logo_url: string | null; points_remaining: number; rtm_count: number };
 type Player = {
@@ -25,8 +26,12 @@ type Player = {
 type Sponsor = { id: string; name: string; sponsor_title: string | null; logo_url: string | null; website_url: string | null; display_order: number };
 type AuctionCategory = { id: string; name: string; base_price: number; min_players: number; max_players: number };
 type IncrementRule = { from: number; increment: number };
+const whatsappPhoneNumberIds = {
+  live: "1447029281830791",
+  test: "1541823812340897",
+} as const;
 type Tournament = {
-  id: string; slug: string; name: string; status: string; auction_mode: "trial" | "live"; scheduled_date: string | null; rtm_enabled: boolean; whatsapp_notifications_enabled: boolean; whatsapp_phone_number_id: string | null; whatsapp_template_name: string | null; points_per_team: number; base_price: number;
+  id: string; slug: string; name: string; status: string; auction_mode: "trial" | "live"; scheduled_date: string | null; rtm_enabled: boolean; whatsapp_notifications_enabled: boolean; whatsapp_phone_number_id: string | null; whatsapp_template_name: string | null; whatsapp_template_language: WhatsAppTemplateLanguage; points_per_team: number; base_price: number;
   bid_increment: number; bid_increment_rules: IncrementRule[]; min_squad_size: number; max_squad_size: number; current_player_id: string | null;
   current_bid: number | null; current_bid_team_id: string | null; background_url: string | null;
   tournament_logo_url: string | null; organizer_logo_urls: string[]; projector_player_fields: ProjectorPlayerField[]; show_player_category: boolean; projector_theme: ProjectorTheme; color_theme: AuctionColorTheme; viewer_squad_view: ViewerSquadView;
@@ -196,6 +201,7 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
   const [scheduledDate, setScheduledDate] = useState("");
   const [whatsappPhoneNumberId, setWhatsappPhoneNumberId] = useState("");
   const [whatsappTemplateName, setWhatsappTemplateName] = useState("");
+  const [whatsappTemplateLanguage, setWhatsappTemplateLanguage] = useState<WhatsAppTemplateLanguage | "">("en_US");
   const [saleTestStatus, setSaleTestStatus] = useState<SaleTestStatus | null>(null);
   const [saleTestError, setSaleTestError] = useState("");
   const [saleTestLoading, setSaleTestLoading] = useState(false);
@@ -255,6 +261,12 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
     setWhatsappNotificationsEnabled(result.tournament.whatsapp_notifications_enabled === true);
     setWhatsappPhoneNumberId(result.tournament.whatsapp_phone_number_id ?? "");
     setWhatsappTemplateName(result.tournament.whatsapp_template_name ?? "");
+    if (isWhatsAppTemplateLanguage(result.tournament.whatsapp_template_language)) {
+      setWhatsappTemplateLanguage(result.tournament.whatsapp_template_language);
+    } else {
+      setWhatsappTemplateLanguage("");
+      setError("WhatsApp template language is unavailable. Apply the latest database migration.");
+    }
     setProjectorFields(result.tournament.projector_player_fields);
     setShowPlayerCategory(result.tournament.show_player_category);
     setProjectorTheme(result.tournament.projector_theme);
@@ -313,6 +325,12 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
           setWhatsappNotificationsEnabled(result.tournament.whatsapp_notifications_enabled === true);
           setWhatsappPhoneNumberId(result.tournament.whatsapp_phone_number_id ?? "");
           setWhatsappTemplateName(result.tournament.whatsapp_template_name ?? "");
+          if (isWhatsAppTemplateLanguage(result.tournament.whatsapp_template_language)) {
+            setWhatsappTemplateLanguage(result.tournament.whatsapp_template_language);
+          } else {
+            setWhatsappTemplateLanguage("");
+            setError("WhatsApp template language is unavailable. Apply the latest database migration.");
+          }
           setProjectorFields(result.tournament.projector_player_fields);
           setShowPlayerCategory(result.tournament.show_player_category);
           setProjectorTheme(result.tournament.projector_theme);
@@ -1208,14 +1226,32 @@ export default function AuctionAdminPanel({ slug, view = "setup" }: { slug: stri
               </select>
             </label>
             <label className="min-w-0 flex-[1_1_12rem] text-xs font-bold text-slate-600">Phone Number ID
-              <input inputMode="numeric" value={whatsappPhoneNumberId} onChange={(event) => setWhatsappPhoneNumberId(event.target.value)} placeholder="From Meta API Setup" pattern="[0-9]{1,30}" className={overviewInputClass} disabled={busy} />
+              <select value={whatsappPhoneNumberId} onChange={(event) => setWhatsappPhoneNumberId(event.target.value)} className={overviewInputClass} disabled={busy}>
+                <option value="">Choose a sender</option>
+                <option value={whatsappPhoneNumberIds.live}>Live ({whatsappPhoneNumberIds.live})</option>
+                <option value={whatsappPhoneNumberIds.test}>Test ({whatsappPhoneNumberIds.test})</option>
+                {data.tournament.whatsapp_phone_number_id &&
+                  data.tournament.whatsapp_phone_number_id !== whatsappPhoneNumberIds.live &&
+                  data.tournament.whatsapp_phone_number_id !== whatsappPhoneNumberIds.test &&
+                  <option value={data.tournament.whatsapp_phone_number_id}>Current saved ID ({data.tournament.whatsapp_phone_number_id})</option>}
+              </select>
             </label>
             <label className="min-w-0 flex-[1_1_14rem] text-xs font-bold text-slate-600">Template name
               <input value={whatsappTemplateName} onChange={(event) => setWhatsappTemplateName(event.target.value)} placeholder="e.g. hello_world" pattern="[a-z0-9_]{1,512}" className={overviewInputClass} disabled={busy} />
             </label>
-            <button type="button" className={overviewButtonClass} disabled={busy} onClick={() => { setSaleTestStatus(null); void action({ action: "whatsapp_notifications", enabled: whatsappNotificationsEnabled, phoneNumberId: whatsappPhoneNumberId, templateName: whatsappTemplateName }); }}>Save WhatsApp setting</button>
+            <label className="min-w-0 flex-[1_1_12rem] text-xs font-bold text-slate-600">Template language
+              <select value={whatsappTemplateLanguage} onChange={(event) => {
+                if (isWhatsAppTemplateLanguage(event.target.value)) setWhatsappTemplateLanguage(event.target.value);
+                else setError("Choose a valid WhatsApp template language.");
+              }} className={overviewInputClass} disabled={busy}>
+                {whatsappTemplateLanguage === "" && <option value="" disabled>Language unavailable</option>}
+                <option value="en">English</option>
+                <option value="en_US">English (US)</option>
+              </select>
+            </label>
+            <button type="button" className={overviewButtonClass} disabled={busy || whatsappTemplateLanguage === ""} onClick={() => { setSaleTestStatus(null); void action({ action: "whatsapp_notifications", enabled: whatsappNotificationsEnabled, phoneNumberId: whatsappPhoneNumberId, templateName: whatsappTemplateName, templateLanguage: whatsappTemplateLanguage }); }}>Save WhatsApp setting</button>
           </div>
-          <p className="mt-3 text-xs leading-5 text-slate-500">Use the Phone Number ID (not the phone number) and an approved English (US) template with named variables: tournament_name, player_name, team_name, auction_value and auction_link. The opening text header uses tournament_name. A real sender may incur messaging charges.</p>
+          <p className="mt-3 text-xs leading-5 text-slate-500">Use the Phone Number ID (not the phone number) and select the language approved for your template. The template uses named variables: tournament_name, player_name, team_name, auction_value and auction_link. The opening text header uses tournament_name. A real sender may incur messaging charges.</p>
         </OverviewSetting>
         {saleTestPanel}
         </OverviewSection>

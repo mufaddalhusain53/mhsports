@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { isWhatsAppTemplateLanguage, type WhatsAppTemplateLanguage } from "@/lib/whatsapp/template-language";
 
 type TestConfig =
   | { error: string }
@@ -17,8 +18,6 @@ export function saleTestConfig(): TestConfig {
   if (!token) return { error: "WhatsApp access token is missing." };
   return { token };
 }
-
-const templateLanguage = "en_US";
 
 type ReadyConfig = Extract<TestConfig, { token: string }>;
 type Outcome = "accepted" | "rejected" | "uncertain" | "no_consent" | "no_number" | "contact_error" | "disabled" | "settings_error";
@@ -63,10 +62,10 @@ export async function dispatchSaleTest(id: string, config: ReadyConfig, template
     return;
   }
 
-  let sender: { phoneNumberId: string; templateName: string };
+  let sender: { phoneNumberId: string; templateName: string; templateLanguage: WhatsAppTemplateLanguage };
   try {
     const { data: tournament, error } = await supabaseAdmin.from("auction_tournaments")
-      .select("whatsapp_notifications_enabled,whatsapp_phone_number_id,whatsapp_template_name").eq("id", claimed.tournament_id).maybeSingle();
+      .select("whatsapp_notifications_enabled,whatsapp_phone_number_id,whatsapp_template_name,whatsapp_template_language").eq("id", claimed.tournament_id).maybeSingle();
     if (error || !tournament) {
       console.error("WhatsApp sale test setting could not be checked.");
       await recordOutcome(id, "settings_error");
@@ -78,12 +77,14 @@ export async function dispatchSaleTest(id: string, config: ReadyConfig, template
     }
     const phoneNumberId = tournament.whatsapp_phone_number_id;
     const templateName = tournament.whatsapp_template_name;
+    const templateLanguage = tournament.whatsapp_template_language;
     if (typeof phoneNumberId !== "string" || !/^\d{1,30}$/.test(phoneNumberId)
-      || typeof templateName !== "string" || !/^[a-z0-9_]{1,512}$/.test(templateName)) {
+      || typeof templateName !== "string" || !/^[a-z0-9_]{1,512}$/.test(templateName)
+      || !isWhatsAppTemplateLanguage(templateLanguage)) {
       await recordOutcome(id, "settings_error");
       return;
     }
-    sender = { phoneNumberId, templateName };
+    sender = { phoneNumberId, templateName, templateLanguage };
   } catch {
     console.error("WhatsApp sale test setting could not be checked.");
     await recordOutcome(id, "settings_error");
@@ -101,7 +102,7 @@ export async function dispatchSaleTest(id: string, config: ReadyConfig, template
         type: "template",
         template: {
           name: sender.templateName,
-          language: { code: templateLanguage },
+          language: { code: sender.templateLanguage },
           components: [
             {
               type: "header",

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
+const require = createRequire(import.meta.url);
 
 const source = readFileSync(new URL("./route.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
@@ -34,6 +36,7 @@ function createHandler({ authenticated = true, updateError = null, updated = tru
     "@/lib/auction/viewer-squad-view": squadViewExports,
     "@/lib/auction/domains": { AUCTION_DOMAIN: "beyondauctions.vercel.app" },
     "@/lib/whatsapp/sale": { saleTestConfig: () => ({ enabled: false }) },
+    "@/lib/whatsapp/template-language": require("../../../../../lib/whatsapp/template-language.ts"),
     "@/lib/supabase/admin": {
       supabaseAdmin: {
         rpc: async (name, args) => { calls.push({ name, args }); return { error: rpcError }; },
@@ -104,6 +107,7 @@ function createReauctionHandler({ authenticated = true, updateError = null } = {
     "@/lib/auction/viewer-squad-view": squadViewExports,
     "@/lib/auction/domains": { AUCTION_DOMAIN: "beyondauctions.vercel.app" },
     "@/lib/whatsapp/sale": { saleTestConfig: () => ({ enabled: false }) },
+    "@/lib/whatsapp/template-language": require("../../../../../lib/whatsapp/template-language.ts"),
     "@/lib/supabase/admin": {
       supabaseAdmin: {
         from(table) {
@@ -190,21 +194,27 @@ test("RTM visibility can be enabled and disabled for the tournament", async () =
 test("WhatsApp notifications are saved per tournament with their sender settings", async () => {
   const api = createHandler();
   const send = (body) => api.PATCH(new Request("http://localhost", { method: "PATCH", body: JSON.stringify({ action: "whatsapp_notifications", ...body }) }), context);
-  const response = await send({ enabled: true, phoneNumberId: " 123 ", templateName: "hello_world" });
+  const response = await send({ enabled: true, phoneNumberId: " 123 ", templateName: "hello_world", templateLanguage: "en" });
   assert.equal(response.status, 200);
   const { values, id } = api.updates.at(-1);
   assert.equal(values.whatsapp_notifications_enabled, true);
   assert.equal(values.whatsapp_phone_number_id, "123");
   assert.equal(values.whatsapp_template_name, "hello_world");
+  assert.equal(values.whatsapp_template_language, "en");
   assert.equal(id, "tournament-1");
+  assert.equal((await send({ enabled: true, phoneNumberId: "123", templateName: "hello_world", templateLanguage: "en_US" })).status, 200);
+  assert.equal(api.updates.at(-1).values.whatsapp_template_language, "en_US");
   assert.equal((await send({ enabled: false })).status, 200);
   assert.equal(api.updates.at(-1).values.whatsapp_phone_number_id, null);
+  assert.equal("whatsapp_template_language" in api.updates.at(-1).values, false);
   const count = api.updates.length;
   for (const body of [
     { enabled: "yes" },
     { enabled: true },
     { enabled: false, phoneNumberId: "abc" },
     { enabled: false, templateName: "Bad Name" },
+    { enabled: false, templateLanguage: "fr" },
+    { enabled: false, templateLanguage: null },
   ]) assert.equal((await send(body)).status, 400);
   assert.equal(api.updates.length, count);
 });

@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { countJerseyTeams } from "@/lib/jersey-options";
+import { useVisibleRefresh } from "./use-visible-refresh";
 
 type JerseyRequest = {
   id: string; player_name: string; jersey_name: string; phone_number: string | null; team: string; jersey_size: string;
@@ -57,18 +58,23 @@ export default function QuadClashJerseyAdmin({ readOnly }: { readOnly: boolean }
     setConfirmation(null);
   }
 
-  async function refreshRequests() {
+  async function refreshRequests(announce = true) {
     setRefreshing(true);
     setStatus("");
     try {
       const data = await fetchJerseyRequests();
       setRows(data.requests);
       setEnabled(data.enabled);
-      setStatus("Jersey requests refreshed.");
+      setStatus(announce ? "Jersey requests refreshed." : "");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not load jersey requests.");
     } finally { setRefreshing(false); }
   }
+
+  useVisibleRefresh(
+    () => { void refreshRequests(false); },
+    refreshing || busy || confirming !== null || deleting !== null || confirmation !== null
+  );
 
   async function updateFormStatus(nextEnabled: boolean) {
     setBusy(true);

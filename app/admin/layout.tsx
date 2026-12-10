@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "./admin-scrollbars.css";
 
 export const metadata: Metadata = {
   title: { absolute: "Beyond Boundaries (Admin)" },
@@ -10,5 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return children;
+  return <div className="admin-scrollbars">{children}</div>;
 }

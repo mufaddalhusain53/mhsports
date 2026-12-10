@@ -17,6 +17,7 @@ test("registration export matches the auction template and retains remaining det
   new Function("require", "exports", `${code}\nexports.downloadPlayerExcel = downloadPlayerExcel;`)((name) => {
     if (name === "react" || name === "react/jsx-runtime") return {};
     if (name === "@/app/components/AuctionImage") return {};
+    if (name === "./use-visible-refresh") return { useVisibleRefresh() {} };
     if (name === "xlsx") return { ...xlsx, writeFile: (book) => { workbook = book; } };
     throw new Error(`Unexpected dependency: ${name}`);
   }, exports);
@@ -52,8 +53,9 @@ test("availability icons toggle the player and delete icons require confirmation
     batting_style: "Right", bowling_style: "Spin", photo_url: "",
     auction_available: true, created_at: "2026-01-01",
   };
-  const states = [true, [player], "", false, false, null, null, "", null, [], null];
+  const states = [true, [player], "", false, false, null, null, "", null, [], null, false];
   let stateIndex = 0;
+  let onVisible;
   const react = {
     Fragment: "fragment",
     useState() {
@@ -71,6 +73,7 @@ test("availability icons toggle the player and delete icons require confirmation
     if (name === "react") return react;
     if (name === "react/jsx-runtime") return { jsx: element, jsxs: element };
     if (name === "@/app/components/AuctionImage") return {};
+    if (name === "./use-visible-refresh") return { useVisibleRefresh(refresh) { onVisible = refresh; } };
     if (name === "xlsx") return xlsx;
     throw new Error(`Unexpected dependency: ${name}`);
   }, exports);
@@ -151,6 +154,23 @@ test("availability icons toggle the player and delete icons require confirmation
     assert.deepEqual(JSON.parse(requests[0].options.body), { playerId: 42 });
     assert.deepEqual(states[1], []);
     assert.equal(states[10], null);
+
+    globalThis.fetch = async (url, options) => {
+      assert.equal(url, "/api/admin/quadclash100-registration");
+      assert.equal(options.cache, "no-store");
+      return { ok: true, json: async () => ({ enabled: false, players: [player] }) };
+    };
+    tree = render();
+    onVisible();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(states[0], false);
+    assert.deepEqual(states[1], [player]);
+
+    globalThis.fetch = async () => ({ ok: false, json: async () => ({ error: "Refresh failed" }) });
+    onVisible();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(states[7], "Refresh failed");
+    assert.deepEqual(states[1], [player]);
   } finally {
     globalThis.fetch = originalFetch;
   }

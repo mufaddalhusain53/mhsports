@@ -15,6 +15,7 @@ function createAdmin(row, readOnly = false) {
   const refs = [];
   let stateIndex = 0;
   let refIndex = 0;
+  let onVisible;
   const react = {
     Fragment: "fragment",
     useState() {
@@ -36,6 +37,7 @@ function createAdmin(row, readOnly = false) {
     if (name === "react") return react;
     if (name === "react/jsx-runtime") return { jsx: element, jsxs: element };
     if (name === "@/lib/jersey-options") return require("../../lib/jersey-options.ts");
+    if (name === "./use-visible-refresh") return { useVisibleRefresh(refresh) { onVisible = refresh; } };
     if (name === "xlsx") return {};
     throw new Error(`Unexpected dependency: ${name}`);
   }, exports);
@@ -56,8 +58,35 @@ function createAdmin(row, readOnly = false) {
     if (predicate(node)) return node;
     return find(node.props?.children, predicate);
   }
-  return { render, find, states };
+  return { render, find, states, refreshOnVisible: () => onVisible() };
 }
+
+test("returning to jersey requests refreshes data and reports errors without losing rows", async () => {
+  const row = { id: "request-id", team: "Strikers", payment_status: "pending" };
+  const admin = createAdmin(row);
+  const originalFetch = globalThis.fetch;
+  try {
+    admin.render();
+    globalThis.fetch = async (url, options) => {
+      assert.equal(url, "/api/admin/quadclash100-jersey");
+      assert.equal(options.cache, "no-store");
+      return { ok: true, json: async () => ({ enabled: false, requests: [row, { ...row, id: "new" }] }) };
+    };
+    admin.refreshOnVisible();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(admin.states[0].length, 2);
+    assert.equal(admin.states[2], false);
+    assert.equal(admin.states[1], "");
+
+    globalThis.fetch = async () => ({ ok: false, json: async () => ({ error: "Refresh failed" }) });
+    admin.refreshOnVisible();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(admin.states[1], "Refresh failed");
+    assert.equal(admin.states[0].length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 test("references link to each jersey payment page without displaying the ID", () => {
   for (const readOnly of [false, true]) {

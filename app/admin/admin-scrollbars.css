@@ -1,0 +1,45 @@
+html:has(.admin-scrollbars),
+.admin-scrollbars,
+.admin-scrollbars * {
+  scrollbar-width: thin;
+  scrollbar-color: #ea580c #f1f5f9;
+  -ms-overflow-style: auto;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  html:has(.admin-scrollbars),
+  .admin-scrollbars,
+  .admin-scrollbars * {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  html:has(.admin-scrollbars)::-webkit-scrollbar,
+  .admin-scrollbars::-webkit-scrollbar,
+  .admin-scrollbars *::-webkit-scrollbar {
+    display: block;
+    width: 10px;
+    height: 10px;
+  }
+
+  html:has(.admin-scrollbars)::-webkit-scrollbar-track,
+  .admin-scrollbars::-webkit-scrollbar-track,
+  .admin-scrollbars *::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 9999px;
+  }
+
+  html:has(.admin-scrollbars)::-webkit-scrollbar-thumb,
+  .admin-scrollbars::-webkit-scrollbar-thumb,
+  .admin-scrollbars *::-webkit-scrollbar-thumb {
+    background: linear-gradient(#fb923c, #ea580c);
+    border: 2px solid #f1f5f9;
+    border-radius: 9999px;
+  }
+
+  html:has(.admin-scrollbars)::-webkit-scrollbar-thumb:hover,
+  .admin-scrollbars::-webkit-scrollbar-thumb:hover,
+  .admin-scrollbars *::-webkit-scrollbar-thumb:hover {
+    background: #c2410c;
+  }
+}

@@ -7,6 +7,7 @@ import { isAuctionColorTheme, type AuctionColorTheme } from "@/lib/auction/color
 import { isViewerSquadView, type ViewerSquadView } from "@/lib/auction/viewer-squad-view";
 import { AUCTION_DOMAIN } from "@/lib/auction/domains";
 import { dispatchSaleTest, saleTestConfig, type SaleTemplateData } from "@/lib/whatsapp/sale";
+import { isWhatsAppTemplateLanguage, type WhatsAppTemplateLanguage } from "@/lib/whatsapp/template-language";
 
 type Context = { params: Promise<{ slug: string }> };
 
@@ -44,7 +45,7 @@ type AuctionAction =
   | { action: "background"; backgroundUrl: string | null }
   | { action: "schedule"; scheduledDate: string | null }
   | { action: "rtm_visibility"; enabled: boolean }
-  | { action: "whatsapp_notifications"; enabled: boolean; phoneNumberId?: string | null; templateName?: string | null }
+  | { action: "whatsapp_notifications"; enabled: boolean; phoneNumberId?: string | null; templateName?: string | null; templateLanguage?: WhatsAppTemplateLanguage }
   | { action: "projector_player_fields"; fields: ProjectorPlayerField[]; showCategory?: boolean }
   | { action: "projector_theme"; theme: ProjectorTheme }
   | { action: "color_theme"; theme: AuctionColorTheme }
@@ -687,6 +688,9 @@ export async function PATCH(request: Request, { params }: Context) {
       if (templateName && !/^[a-z0-9_]{1,512}$/.test(templateName)) {
         return NextResponse.json({ error: "Template name may only use lowercase letters, numbers and underscores." }, { status: 400 });
       }
+      if (action.templateLanguage !== undefined && !isWhatsAppTemplateLanguage(action.templateLanguage)) {
+        return NextResponse.json({ error: "Choose a valid WhatsApp template language." }, { status: 400 });
+      }
       if (action.enabled && (!phoneNumberId || !templateName)) {
         return NextResponse.json({ error: "Enter the Phone Number ID and template name before enabling WhatsApp notifications." }, { status: 400 });
       }
@@ -695,6 +699,7 @@ export async function PATCH(request: Request, { params }: Context) {
           whatsapp_notifications_enabled: action.enabled,
           whatsapp_phone_number_id: phoneNumberId || null,
           whatsapp_template_name: templateName || null,
+          ...(action.templateLanguage !== undefined ? { whatsapp_template_language: action.templateLanguage } : {}),
           updated_at: new Date().toISOString(),
         })
         .eq("id", tournament.id).select("id").maybeSingle();

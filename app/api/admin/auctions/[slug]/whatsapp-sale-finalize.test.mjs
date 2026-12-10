@@ -16,6 +16,7 @@ function handler({ config = { token: "token", phoneNumberId: "123" }, results = 
     "@/lib/supabase/admin": { supabaseAdmin: { rpc: async (name, args) => { calls.push({ name, args }); return results.shift() ?? { data: null, error: null }; } } },
     "@/lib/auction/domains": { AUCTION_DOMAIN: "beyondauctions.vercel.app" },
     "@/lib/whatsapp/sale": { saleTestConfig: () => config, dispatchSaleTest: async (...args) => dispatches.push(args) },
+    "@/lib/whatsapp/template-language": {},
     "@/lib/auction/projector-fields": {}, "@/lib/auction/projector-theme": {},
     "@/lib/auction/color-theme": {}, "@/lib/auction/viewer-squad-view": {},
   };
