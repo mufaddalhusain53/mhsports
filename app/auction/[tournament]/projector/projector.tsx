@@ -210,7 +210,7 @@ export default function AuctionProjector({ slug }: { slug: string }) {
               <div className="mt-1 flex h-[12dvh] max-h-[150px] max-w-full items-center justify-center rounded-lg bg-slate-200/80 px-4 py-1 lg:h-[17dvh] lg:max-h-[200px]">
                 <AuctionImage src={sponsor.logo_url} alt={sponsor.name} width={420} height={160} className="h-[11dvh] max-h-[140px] w-auto max-w-[22vw] object-contain lg:h-[16dvh] lg:max-h-[190px]" />
               </div>
-              <p className="auction-projector-sponsor-label max-w-full truncate text-center text-[9px] font-bold uppercase tracking-wide text-white/75 sm:text-[10px] lg:rounded-md lg:border lg:border-white/20 lg:bg-slate-950/85 lg:px-3 lg:py-0.5 lg:text-xs lg:leading-none lg:text-white lg:shadow-md">{sponsor.name}</p>
+              <p className="auction-projector-sponsor-label max-w-full truncate text-center text-[9px] font-bold uppercase tracking-wide text-white/75 sm:text-[10px] lg:rounded-md lg:border lg:border-white/20 lg:bg-slate-950/85 lg:px-3 lg:py-0.5 lg:text-xs lg:leading-none lg:text-white lg:shadow-md">{sponsor.name.toUpperCase()}</p>
             </div>}
           </div>
         </header>

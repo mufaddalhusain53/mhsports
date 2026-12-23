@@ -368,7 +368,7 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
               {sponsors.map((sponsor) => <a key={sponsor.id} href={sponsor.website_url || undefined} target={sponsor.website_url ? "_blank" : undefined} rel={sponsor.website_url ? "noreferrer" : undefined} aria-label={`${sponsor.sponsor_title ? `${sponsor.sponsor_title}: ` : ""}${sponsor.name}`} className="auction-theme-accent-border auction-theme-panel-gradient auction-theme-outline flex min-h-48 min-w-0 flex-col items-center justify-center gap-3 rounded-xl border p-4 text-center text-white shadow-lg backdrop-blur-sm focus-visible:outline-2 focus-visible:outline-offset-2 sm:min-h-56">
                 {sponsor.sponsor_title && <p className="auction-theme-accent-border auction-theme-accent-background auction-theme-accent-text max-w-full rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide [overflow-wrap:anywhere] sm:text-sm">{sponsor.sponsor_title}</p>}
                 {sponsor.logo_url && <AuctionImage src={sponsor.logo_url} alt="" width={160} height={160} className="h-28 w-28 rounded-lg bg-white p-1 object-contain shadow-md sm:h-36 sm:w-36" />}
-                <p className="max-w-full text-base font-black text-amber-200 [overflow-wrap:anywhere] sm:text-lg">{sponsor.name}</p>
+                <p className="max-w-full text-base font-black text-amber-200 [overflow-wrap:anywhere] sm:text-lg">{sponsor.name.toUpperCase()}</p>
               </a>)}
             </div> : <p className="auction-empty-sponsors text-center text-sm text-white/75">No sponsors have been added yet.</p>)}
           </div>
@@ -384,7 +384,7 @@ function AuctionHomeViewer({ tournament, teams, players, priceCategories, sponso
                 {sponsor.logo_url && <AuctionImage src={sponsor.logo_url} alt="" width={80} height={80} className="h-10 w-10 shrink-0 rounded-md bg-white p-0.5 object-contain shadow-md lg:h-20 lg:w-20 lg:rounded-lg lg:p-1" />}
                 <span className="min-w-0">
                   {sponsor.sponsor_title && <span className="auction-theme-accent-border auction-theme-accent-background auction-theme-accent-text block w-fit max-w-full truncate rounded-full border px-1.5 text-[9px] font-black uppercase tracking-wide lg:px-2 lg:py-0.5 lg:text-[10px]">{sponsor.sponsor_title}</span>}
-                  <span className="block truncate text-xs font-black lg:mt-1 lg:text-sm">{sponsor.name}</span>
+                  <span className="block truncate text-xs font-black lg:mt-1 lg:text-sm">{sponsor.name.toUpperCase()}</span>
                 </span>
               </a>)}
             </div>)}
@@ -656,7 +656,7 @@ export default function AuctionPublic({ slug, view, teamSlug, loadingLogoUrl }: 
           <div className="mt-3 grid gap-3 sm:grid-cols-2">{filteredPlayers.map((player) => <PlayerCard key={player.id} player={player} teams={teams} rtmEnabled={tournament.rtm_enabled !== false} playerFields={tournament.projector_player_fields} showCategory={tournament.show_player_category} />)}</div>
         </div></section>}
 
-        {sponsors.length > 0 && <section className="mt-8 border-t border-slate-200 pt-5"><h2 className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">Tournament partners</h2><div className="mt-3 flex flex-wrap gap-3">{sponsors.map((sponsor) => <a key={sponsor.id} href={sponsor.website_url || undefined} target={sponsor.website_url ? "_blank" : undefined} rel={sponsor.website_url ? "noreferrer" : undefined} className="flex flex-col items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold">{sponsor.sponsor_title && <span className="text-center text-[10px] font-black uppercase tracking-wide text-slate-500">{sponsor.sponsor_title}</span>}<span className="flex items-center gap-2">{sponsor.logo_url && <AuctionImage src={sponsor.logo_url} alt="" width={36} height={36} className="h-9 w-9 object-contain" />}{sponsor.name}</span></a>)}</div></section>}
+        {sponsors.length > 0 && <section className="mt-8 border-t border-slate-200 pt-5"><h2 className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">Tournament partners</h2><div className="mt-3 flex flex-wrap gap-3">{sponsors.map((sponsor) => <a key={sponsor.id} href={sponsor.website_url || undefined} target={sponsor.website_url ? "_blank" : undefined} rel={sponsor.website_url ? "noreferrer" : undefined} className="flex flex-col items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-bold">{sponsor.sponsor_title && <span className="text-center text-[10px] font-black uppercase tracking-wide text-slate-500">{sponsor.sponsor_title}</span>}<span className="flex items-center gap-2">{sponsor.logo_url && <AuctionImage src={sponsor.logo_url} alt="" width={36} height={36} className="h-9 w-9 object-contain" />}{sponsor.name.toUpperCase()}</span></a>)}</div></section>}
         <div className="mt-8 flex justify-center"><DeveloperWatermark prominent /></div>
       </div>
     </main>
