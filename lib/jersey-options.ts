@@ -1,4 +1,4 @@
-export const jerseyTeams = ["Ezzi United", "Multiplize Highlanders", "Qlarity Mavericks", "Strikers"] as const;
+export const jerseyTeams = ["Ezzi United", "Multiplize Highlanders", "Qlarity Mavericks", "Royal Strikers"] as const;
 export function countJerseyTeams(requests: ReadonlyArray<{ team: string }>) {
   const counts = new Map<string, number>(jerseyTeams.map((team) => [team, 0]));
   for (const { team } of requests) counts.set(team, (counts.get(team) ?? 0) + 1);

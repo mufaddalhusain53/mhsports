@@ -44,7 +44,7 @@ function createHandler() {
 const details = {
   id: "cb03395b-34e9-4c80-a205-e62e3072c142",
   player_name: "Test Player",
-  team: "Strikers",
+  team: "Royal Strikers",
   jersey_size: "M/40",
   jersey_option: "1 Half",
 };
@@ -94,8 +94,8 @@ test("payment status returns jersey details for pending and paid requests", asyn
     readFileSync(new URL("./payment/route.ts", import.meta.url), "utf8"),
     { compilerOptions: { module: ts.ModuleKind.CommonJS } }
   ).outputText;
-  let row = { player_name: "Test Player", jersey_name: "", team: "Strikers", jersey_size: "40", jersey_option: "1 Full", payment_status: "pending", payment_provider: "manual_qr", amount: 150 };
-  const jerseyDetails = { playerName: "Test Player", jerseyName: "", team: "Strikers", jerseySize: "40", jerseyOption: "1 Full" };
+  let row = { player_name: "Test Player", jersey_name: "", team: "Royal Strikers", jersey_size: "40", jersey_option: "1 Full", payment_status: "pending", payment_provider: "manual_qr", amount: 150 };
+  const jerseyDetails = { playerName: "Test Player", jerseyName: "", team: "Royal Strikers", jerseySize: "40", jerseyOption: "1 Full" };
   const exports = {};
   new Function("require", "exports", paymentCode)((name) => {
     if (name === "next/server") return { NextResponse: Response };
@@ -107,7 +107,7 @@ test("payment status returns jersey details for pending and paid requests", asyn
   let response = await exports.GET(new Request(url));
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   assert.deepEqual(await response.json(), {
-    status: "pending", amount: 150, manual: true, playerName: "Test Player", team: "Strikers", details: jerseyDetails,
+    status: "pending", amount: 150, manual: true, playerName: "Test Player", team: "Royal Strikers", details: jerseyDetails,
   });
   row = { ...row, payment_status: "paid" };
   response = await exports.GET(new Request(url));
