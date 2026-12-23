@@ -45,7 +45,7 @@ const details = {
   id: "cb03395b-34e9-4c80-a205-e62e3072c142",
   player_name: "Test Player",
   team: "Strikers",
-  jersey_size: "40",
+  jersey_size: "M/40",
   jersey_option: "1 Half",
 };
 

@@ -254,7 +254,20 @@ export default function JerseyForm() {
       </dl>
     </section>}
     {message && <p role="alert" className="mt-4 text-sm font-semibold text-red-700">{message}</p>}
-    {!requestId && <form onSubmit={submit} className="mt-6 space-y-5">
+    {!requestId && <>
+      <section aria-labelledby="jersey-size-chart-title" className="mt-6 border-t border-slate-100 pt-6">
+        <h3 id="jersey-size-chart-title" className="text-xl font-black text-slate-900">Jersey Size Chart</h3>
+        <p className="mt-1 text-sm text-slate-600">Please refer to the chart before selecting your jersey size.</p>
+        <Image
+          src="/quadclash100/size-chart.jpeg"
+          alt="1NEFIT sportsgear jersey size chart with junior and adult chest measurements"
+          width={1456}
+          height={1600}
+          sizes="(max-width: 640px) 100vw, 288px"
+          className="mt-4 h-auto w-full max-w-72 rounded-2xl border border-slate-200 shadow-sm"
+        />
+      </section>
+      <form onSubmit={submit} className="mt-6 space-y-5">
       <fieldset disabled={busy || formEnabled !== true} className="space-y-3 disabled:opacity-60 sm:space-y-5">
       <div className="border-t border-slate-100 pt-6">
         <h3 className="text-xl font-black text-slate-900">Your jersey details</h3>
@@ -297,6 +310,7 @@ export default function JerseyForm() {
       {selected && <p className="rounded-xl border border-fuchsia-100 bg-fuchsia-50 p-4 font-bold text-fuchsia-900">Amount payable: ₹{selected.price}</p>}
       <button type="submit" disabled={busy} className="w-full rounded-xl bg-gradient-to-r from-indigo-700 to-fuchsia-700 px-6 py-3.5 font-black text-white shadow-md transition hover:from-indigo-800 hover:to-fuchsia-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fuchsia-700 disabled:opacity-50 sm:w-auto">{busy ? "Saving..." : selected && selected.price > 0 ? "Proceed To Payment" : "Submit Jersey Details"}</button>
       </fieldset>
-    </form>}
+      </form>
+    </>}
   </section>;
 }
